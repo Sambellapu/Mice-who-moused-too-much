@@ -68,7 +68,7 @@
   <p>No enemies, just bullets from every side, getting harder and harder.<br>
   Survive <b>4 levels of 30 seconds</b>, then the <b>final level: 1 full minute</b>.<br>
   Move with your <b>mouse</b>, or <b>drag</b> anywhere with your finger.<br>
-  The white dot is your real hitbox.<br>
+  Your whole mouse is the hitbox: the ring shows exactly what can be hit.<br>
   <b>Esc</b> or <b>P</b> pauses &nbsp;·&nbsp; <b>M</b> mutes music.</p>
   <p>Best score: <b id="best">0</b></p>
   <button id="playbtn">Play</button>
@@ -105,6 +105,9 @@ const MUSIC_FILE = "assets/music.mp3";
 
 /* length of each level in seconds: four 30s levels, then a 1 minute final */
 const LEVELS = [30, 30, 30, 30, 60];
+
+/* the hitbox is as big as the mouse: its radius is half the sprite size */
+const PLAYER_SIZE = 46;
 
 /* ---------- setup ---------- */
 const canvas = document.getElementById("c");
@@ -163,7 +166,7 @@ function drawLoadingBg(){
 drawLoadingBg();
 
 const TIPS = [
-  "Only the small white dot on your ship can be hit.",
+  "Your whole mouse can be hit. The white ring shows the hitbox.",
   "Move your mouse in small, careful moves to squeeze through gaps.",
   "Skim close to bullets without touching to earn graze points.",
   "Taking a hit clears nearby bullets and gives you a moment of safety.",
@@ -273,7 +276,7 @@ let ptr = {x:innerWidth/2, y:innerHeight*0.7};
 function resetGame(){
   score = 0; lives = 3; lvl = 0;
   eBullets = []; particles = [];
-  player = {x:ptr.x, y:ptr.y, r:5, size:46, inv:0};
+  player = {x:ptr.x, y:ptr.y, r:PLAYER_SIZE/2, size:PLAYER_SIZE, inv:0};
   startLevel();
   updateHud();
 }
@@ -393,7 +396,7 @@ function update(dt){
     const d = Math.hypot(b.x-player.x, b.y-player.y);
     if(d < b.r + player.r && player.inv<=0){
       b.dead = true; lives--; player.inv = 2; shake = 0.4;
-      eBullets.forEach(o=>{ if(Math.hypot(o.x-player.x,o.y-player.y)<130) o.dead=true; });
+      eBullets.forEach(o=>{ if(Math.hypot(o.x-player.x,o.y-player.y)<130+player.r) o.dead=true; });
       burst(player.x,player.y,"#fff",30); sfx("hurt"); updateHud();
       if(lives<=0){ endGame(false); return; }
     } else if(!b.grazed && d < b.r + player.r + 14 && player.inv<=0){
@@ -462,8 +465,8 @@ function draw(dt){
         ctx.beginPath(); ctx.moveTo(player.x,player.y-22); ctx.lineTo(player.x+18,player.y+18); ctx.lineTo(player.x-18,player.y+18); ctx.closePath(); ctx.fill();
       });
     }
-    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(player.x,player.y,player.r,0,6.28); ctx.fill();
-    ctx.strokeStyle="#f36"; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.strokeStyle="rgba(255,255,255,.85)"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(player.x,player.y,player.r,0,6.28); ctx.stroke();
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(player.x,player.y,2,0,6.28); ctx.fill();
 
     if(msgT>0){
       ctx.globalAlpha=Math.min(1,msgT); ctx.fillStyle="#fff"; ctx.textAlign="center";
