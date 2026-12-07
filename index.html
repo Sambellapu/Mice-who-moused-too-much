@@ -109,6 +109,10 @@ const MUSIC_FILE = "assets/music.mp3";
    drawn at CURSOR_SCALE with crisp pixels. assets/player.png overrides it. */
 const CURSOR_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAFNJREFUOI1jkNUO/i+rHfyfgUzAxMDAwPDo2FQGcg1hgjHINYQJmUOOIUzoAqQagmEAqYZgNYAUgNUAOats8g2AaX58dS0jMQYwYvMrsZpHwWABAAKQHmX2Tz20AAAAAElFTkSuQmCC";
 const CURSOR_SCALE = 4;
+/* the rocket: your Rocket.png, embedded. Every wall (bar) of bullets is made of
+   rockets, turned to face the way the wall is moving. */
+const ROCKET_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAQCAYAAAB3AH1ZAAAAAXNSR0IArs4c6QAAAPZJREFUSInNVbsNgzAQfY6yBhMwAYXZIBVNJBbIAEhsgISUAbJApDSpsoFdeIJMkEGcAg7ZBsvGFHDVYZ7vvfvYBnY2FgvM8kqHML/vOzreKgEx5KkivGAhlQaA+nZfEw8A8Hw0i+ucd2D4WJwncrK80pTpFvLQPo2LVU1LDQnwZbDVOO8Gp63B+iuDWQGM/aMelrxAyYvpH32bay7OxS/5aGsAgG5feibANSGVtVlIBSGVF+fiY2w2A+bEU9BgVqOIFDuTYx+fhobREmGSpBJ6BSyZrwKx5DH43U/BVAEiH1rRbLoHEEiCyHGEm/C4b0GKiJTX8A8pL4B1qdvBIAAAAABJRU5ErkJggg==";
+const ROCKET_SCALE = 1.5;
 const MAP_SRC = "data:image/png;base64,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";
 /* sound of a bullet being shot (your sound, embedded so the game stays one file).
    It is throttled so walls and rings of bullets play it once, not 30 times. */
@@ -213,7 +217,7 @@ const TIPS = [
 ];
 async function loadAll(){
   const steps = [
-    ["Loading images…", ()=>Promise.all([...Object.entries(ASSETS), ["map", MAP_SRC], ["cursor", CURSOR_SRC]].map(([k,v])=>loadImage(k,v)))],
+    ["Loading images…", ()=>Promise.all([...Object.entries(ASSETS), ["map", MAP_SRC], ["cursor", CURSOR_SRC], ["rocket", ROCKET_SRC]].map(([k,v])=>loadImage(k,v)))],
     ["Loading music…",  ()=>loadMusicFile()],
     ["Loading sounds…", ()=>loadShot()],
     ["Loading bullets…", ()=>new Promise(r=>setTimeout(r,900))],
@@ -333,8 +337,8 @@ function updateHud(){
 }
 
 /* ---------- bullets: every pattern comes from the screen edges ---------- */
-function eb(x,y,ang,sp,r=7,col="#ff4b8b"){
-  eBullets.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,r,col,grazed:false});
+function eb(x,y,ang,sp,r=7,col="#ff4b8b",rocket=false){
+  eBullets.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,r,col,rocket,grazed:false});
   playShot();
 }
 function edgePoint(side){
@@ -351,7 +355,7 @@ function wall(side, speed){
     if(d>gapAt && d<gapAt+gapW) continue;
     const x = horiz ? AX+d : (side===1 ? AX+AS+20 : AX-20);
     const y = horiz ? (side===0 ? AY-20 : AY+AS+20) : AY+d;
-    eb(x, y, ang, speed, 8, "#ff9a3c");
+    eb(x, y, ang, speed, 10, "#ff9a3c", true);
   }
 }
 function patterns(dt){
@@ -513,6 +517,14 @@ function draw(dt){
     ctx.save();
     ctx.beginPath(); ctx.rect(AX, AY, AS, AS); ctx.clip();   // bullets only show inside the map
     for(const b of eBullets){
+      if(b.rocket && images.rocket){
+        const w = images.rocket.width*ROCKET_SCALE, h = images.rocket.height*ROCKET_SCALE;
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(images.rocket, -w/2, -h/2, w, h);
+        ctx.restore();
+        continue;
+      }
       sprite(images.bullet, b.x, b.y, b.r*2.6, b.r*2.6, ()=>{
         ctx.fillStyle=b.col; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,6.28); ctx.fill();
         ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(b.x,b.y,b.r*0.45,0,6.28); ctx.fill();
