@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Bullet Hell</title>
+<style>
+  :root{color-scheme:dark;--bg:#0a0c1c;--fg:#f2f4ff;--accent:#ff4b8b;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,Segoe UI,Arial,sans-serif;overflow:hidden;touch-action:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--bg);z-index:10;text-align:center;padding:20px}
+  .hidden{display:none!important}
+  h1{font-size:clamp(32px,7vw,64px);letter-spacing:3px}
+  p{opacity:.85;max-width:560px;line-height:1.5}
+  button{font:inherit;font-size:20px;padding:12px 32px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer;font-weight:700}
+  button:active{transform:scale(.97)}
+  #hud{position:fixed;top:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;font-size:18px;font-weight:700;pointer-events:none;z-index:5;text-shadow:0 0 6px #000}
+  #mute{position:fixed;bottom:12px;right:12px;z-index:20;font-size:16px;padding:8px 14px;opacity:.85}
+  /* loading screen */
+  #loading{background:radial-gradient(ellipse at center,#1c1250 0%,#0a0c1c 70%);overflow:hidden}
+  #lc{position:absolute;inset:0;width:100%;height:100%}
+  #lcontent{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px;z-index:2}
+  .ringwrap{position:relative;width:120px;height:120px;display:flex;align-items:center;justify-content:center}
+  .ring{position:absolute;inset:0;border-radius:50%;border:4px solid rgba(255,75,139,.25);border-top-color:var(--accent);animation:spin 1s linear infinite}
+  .ring2{position:absolute;inset:12px;border-radius:50%;border:3px solid rgba(106,215,255,.25);border-bottom-color:#6ad7ff;animation:spin 1.6s linear infinite reverse}
+  .ringwrap span{font-weight:800;font-size:24px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .bar2{width:min(420px,80vw);height:14px;border-radius:10px;background:rgba(255,255,255,.12);overflow:hidden;box-shadow:0 0 18px rgba(255,75,139,.35)}
+  .bar2>div{height:100%;width:0;background:linear-gradient(90deg,#ff4b8b,#ffcc33,#6ad7ff);background-size:200% 100%;animation:shine 1.2s linear infinite;border-radius:10px}
+  @keyframes shine{to{background-position:-200% 0}}
+  .glitch{text-shadow:2px 0 #6ad7ff,-2px 0 #ff4b8b;animation:glitch 2.5s infinite}
+  @keyframes glitch{0%,90%,100%{transform:translate(0)}92%{transform:translate(-3px,1px)}94%{transform:translate(3px,-1px)}96%{transform:translate(-2px,-1px)}}
+  .tip{font-size:15px;min-height:44px;color:#b9c0ff;transition:opacity .4s}
+  .pulse{animation:pulse 1.2s ease-in-out infinite}
+  .sens{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;font-weight:600}
+  .sens input[type=range]{width:min(240px,60vw);accent-color:var(--accent)}
+  .sens b{min-width:3.2em;text-align:left;font-variant-numeric:tabular-nums}
+  .sens:focus-within{outline:none}
+  input[type=range]:focus-visible{outline:2px solid #6ad7ff;outline-offset:4px}
+  @keyframes pulse{50%{transform:scale(1.07);box-shadow:0 0 28px rgba(255,75,139,.7)}}
+</style>
+
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div id="hud" class="hidden"><span id="score">Score: 0</span><span id="level">Level 1</span><span id="lives">Lives: 3</span></div>
+<button id="mute" class="hidden">🔊 Music</button>
+
+<!-- LOADING SCREEN -->
+<div id="loading" class="screen">
+  <canvas id="lc"></canvas>
+  <div id="lcontent">
+    <div class="ringwrap"><div class="ring"></div><div class="ring2"></div><span id="pct">0%</span></div>
+    <h1 class="glitch">BULLET HELL</h1>
+    <div class="bar2"><div id="barfill"></div></div>
+    <p id="loadtext">Initializing…</p>
+    <p id="tip" class="tip"></p>
+    <button id="startbtn" class="hidden pulse">▶ Press to Start</button>
+  </div>
+</div>
+
+<!-- MAIN MENU -->
+<div id="menu" class="screen hidden">
+  <h1>BULLET HELL</h1>
+  <p>No enemies, just bullets from every side, getting harder and harder.<br>
+  Survive <b>4 levels of 30 seconds</b>, then the <b>final level: 1 full minute</b>.<br>
+  Move with your <b>mouse</b> (or finger). Sensitivity is preset for you.<br>
+  The white dot is your real hitbox.</p>
+  <p>Best score: <b id="best">0</b></p>
+  <button id="playbtn">Play</button>
+</div>
+
+<!-- GAME OVER / WIN -->
+<div id="over" class="screen hidden">
+  <h1 id="overtitle">Game Over</h1>
+  <p id="overtext"></p>
+  <button id="againbtn">Play Again</button>
+</div>
+
+<script>
+/* =====================================================
+   YOUR PICTURES GO HERE
+   Put your own image files in an "assets" folder next to
+   this file. Change the names below if yours differ.
+   Missing files = a plain shape is drawn (no pictures built in).
+   Optional: assets/music.mp3 plays instead of the synth music.
+   ===================================================== */
+const ASSETS = {
+  background: "assets/background.png",
+  player:     "assets/player.png",
+  bullet:     "assets/bullet.png"
+};
+const MUSIC_FILE = "assets/music.mp3";
+
+/* length of each level in seconds: four 30s levels, then a 1 minute final */
+const LEVELS = [30, 30, 30, 30, 60];
+
+/* ---------- setup ---------- */
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+let W, H;
+function resize(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  W = innerWidth; H = innerHeight;
+  canvas.width = W*dpr; canvas.height = H*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+addEventListener("resize", resize); resize();
+
+const images = {};
+let musicEl = null;
+
+/* ---------- loading screen ---------- */
+function loadImage(key, src){
+  return new Promise(res=>{
+    const img = new Image();
+    img.onload = ()=>{ images[key]=img; res(); };
+    img.onerror = ()=>{ images[key]=null; res(); };
+    img.src = src;
+  });
+}
+function loadMusicFile(){
+  return new Promise(res=>{
+    const a = new Audio();
+    a.preload = "auto"; a.loop = true; a.volume = 0.5;
+    a.addEventListener("canplaythrough", ()=>{ musicEl=a; res(); }, {once:true});
+    a.addEventListener("error", ()=>{ musicEl=null; res(); }, {once:true});
+    a.src = MUSIC_FILE;
+    setTimeout(res, 4000);
+  });
+}
+const lc = $("lc"), lctx = lc.getContext("2d");
+let stars = [], loadingAnim = true;
+function sizeLC(){ lc.width = innerWidth; lc.height = innerHeight; stars = Array.from({length:140},()=>({x:Math.random()*lc.width,y:Math.random()*lc.height,s:0.5+Math.random()*2.5,c:Math.random()<.2?"#ff4b8b":Math.random()<.4?"#6ad7ff":"#fff"})); }
+sizeLC(); addEventListener("resize", sizeLC);
+function drawLoadingBg(){
+  if(!loadingAnim) return;
+  lctx.clearRect(0,0,lc.width,lc.height);
+  for(const st of stars){
+    st.y += st.s*2.2; if(st.y>lc.height){ st.y=-5; st.x=Math.random()*lc.width; }
+    lctx.fillStyle = st.c; lctx.globalAlpha = 0.4+st.s*0.2;
+    lctx.fillRect(st.x, st.y, st.s, st.s*5);
+  }
+  lctx.globalAlpha = 1;
+  requestAnimationFrame(drawLoadingBg);
+}
+drawLoadingBg();
+
+const TIPS = [
+  "Only the small white dot on your ship can be hit.",
+  "Move your mouse in small, careful moves to squeeze through gaps.",
+  "Skim close to bullets without touching to earn graze points.",
+  "Taking a hit clears nearby bullets and gives you a moment of safety.",
+  "Clearing a level gives you a bonus life.",
+  "Watch for walls of bullets: there is always a gap.",
+  "The final level lasts a full minute. Save your lives."
+];
+async function loadAll(){
+  const steps = [
+    ["Loading images…", ()=>Promise.all(Object.entries(ASSETS).map(([k,v])=>loadImage(k,v)))],
+    ["Loading music…",  ()=>loadMusicFile()],
+    ["Loading bullets…", ()=>new Promise(r=>setTimeout(r,900))],
+    ["Starting the countdown…", ()=>new Promise(r=>setTimeout(r,900))]
+  ];
+  let tipI = Math.floor(Math.random()*TIPS.length);
+  $("tip").textContent = "TIP: "+TIPS[tipI];
+  const tipTimer = setInterval(()=>{
+    const el = $("tip"); el.style.opacity = 0;
+    setTimeout(()=>{ tipI=(tipI+1)%TIPS.length; el.textContent="TIP: "+TIPS[tipI]; el.style.opacity=1; },400);
+  },2600);
+
+  let target = 0, shown = 0;
+  const anim = setInterval(()=>{
+    shown += (target-shown)*0.12 + 0.15;
+    if(shown>target) shown = target;
+    $("barfill").style.width = shown+"%";
+    $("pct").textContent = Math.floor(shown)+"%";
+  },40);
+
+  for(let i=0;i<steps.length;i++){
+    $("loadtext").textContent = steps[i][0];
+    await steps[i][1]();
+    target = (i+1)/steps.length*100;
+  }
+  await new Promise(r=>setTimeout(r,600));
+  clearInterval(anim); clearInterval(tipTimer);
+  $("barfill").style.width = "100%"; $("pct").textContent = "100%";
+  $("loadtext").textContent = "Ready!";
+  $("startbtn").classList.remove("hidden");
+}
+
+/* ---------- audio ---------- */
+let AC = null, master, musicGain, sfxGain, musicOn = true, musicTimer = null, step = 0;
+function initAudio(){
+  if(AC) return;
+  AC = new (window.AudioContext||window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = 0.6; master.connect(AC.destination);
+  musicGain = AC.createGain(); musicGain.gain.value = 0.5; musicGain.connect(master);
+  sfxGain = AC.createGain(); sfxGain.gain.value = 0.6; sfxGain.connect(master);
+}
+function tone(freq, t, dur, type, vol, dest){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(dest);
+  o.start(t); o.stop(t+dur+0.05);
+}
+const N = n => 440*Math.pow(2,(n-69)/12);
+const CHORDS = [[57,60,64],[53,57,60],[50,53,57],[52,56,59]];
+const MELODY = [81,0,84,81,0,79,76,0, 77,0,81,77,0,76,72,0, 74,0,77,74,0,72,69,0, 76,0,80,83,0,80,76,0];
+function startMusic(){
+  if(musicEl){ if(musicOn) musicEl.play().catch(()=>{}); return; }
+  if(!AC || musicTimer) return;
+  const stepDur = 0.14;
+  let next = AC.currentTime + 0.1;
+  step = 0;
+  musicTimer = setInterval(()=>{
+    while(next < AC.currentTime + 0.3){
+      const chord = CHORDS[Math.floor(step/8)%4];
+      tone(N(chord[0]-12), next, stepDur*0.9, "sawtooth", 0.12, musicGain);
+      if(step%4===0) chord.forEach(n=>tone(N(n), next, stepDur*3.5, "sine", 0.07, musicGain));
+      if(step%4===2) tone(8000, next, 0.03, "square", 0.015, musicGain);
+      const m = MELODY[step%MELODY.length];
+      if(m) tone(N(m), next, stepDur*1.4, "square", 0.045, musicGain);
+      step++; next += stepDur;
+    }
+  },100);
+}
+function stopMusic(){
+  if(musicEl) musicEl.pause();
+  if(musicTimer){ clearInterval(musicTimer); musicTimer=null; }
+}
+function sfx(kind){
+  if(!AC) return;
+  const t = AC.currentTime;
+  if(kind==="graze"){ tone(N(96),t,0.03,"sine",0.04,sfxGain); }
+  if(kind==="hurt"){ tone(120,t,0.4,"sawtooth",0.3,sfxGain); tone(70,t+0.05,0.4,"sawtooth",0.3,sfxGain); }
+  if(kind==="level"){ [72,76,79,84].forEach((n,i)=>tone(N(n),t+i*0.08,0.2,"square",0.12,sfxGain)); }
+  if(kind==="win"){ [72,76,79,84,88,91].forEach((n,i)=>tone(N(n),t+i*0.12,0.35,"square",0.12,sfxGain)); }
+  if(kind==="over"){ [67,64,60,55].forEach((n,i)=>tone(N(n),t+i*0.18,0.3,"triangle",0.3,sfxGain)); }
+}
+$("mute").onclick = ()=>{
+  musicOn = !musicOn;
+  $("mute").textContent = musicOn ? "🔊 Music" : "🔇 Music";
+  if(musicOn) startMusic(); else stopMusic();
+};
+
+/* ---------- game state ---------- */
+let state = "loading";
+let score = 0, lives = 3, lvl = 0, lvT = 0, diff = 0, best = (()=>{try{return +localStorage.getItem("bh_best")||0}catch(_){return 0}})();
+let player, eBullets, particles, tm, last = 0, bgOffset = 0, shake = 0, msgT = 0, msg = "", msgSub = "";
+let ptr = {x:innerWidth/2, y:innerHeight*0.7};
+
+function resetGame(){
+  score = 0; lives = 3; lvl = 0;
+  eBullets = []; particles = [];
+  player = {x:ptr.x, y:ptr.y, r:5, size:46, inv:0};
+  startLevel();
+  updateHud();
+}
+function startLevel(){
+  lvT = 0; eBullets = [];
+  tm = {aim:0, wall:5, corner:3, spiral:0, ring:4, a:0};
+  msg = (lvl===LEVELS.length-1) ? "FINAL LEVEL" : "LEVEL "+(lvl+1);
+  msgSub = "Survive "+(LEVELS[lvl]>=60 ? "1 minute" : LEVELS[lvl]+" seconds");
+  msgT = 1.8;
+}
+function fmt(s){ s = Math.max(0, Math.ceil(s)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+function updateHud(){
+  $("score").textContent = "Score: "+Math.floor(score);
+  $("level").textContent = (lvl===LEVELS.length-1?"FINAL":"Level "+(lvl+1))+"  ·  "+fmt(LEVELS[lvl]-lvT);
+  $("lives").textContent = "Lives: "+lives;
+}
+
+/* ---------- bullets: every pattern comes from the screen edges ---------- */
+function eb(x,y,ang,sp,r=7,col="#ff4b8b"){
+  eBullets.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,r,col,grazed:false});
+}
+function edgePoint(side){
+  if(side===0) return {x:Math.random()*W, y:-20};
+  if(side===1) return {x:W+20, y:Math.random()*H};
+  if(side===2) return {x:Math.random()*W, y:H+20};
+  return {x:-20, y:Math.random()*H};
+}
+function wall(side, speed){
+  const horiz = (side===0||side===2);
+  const len = horiz ? W : H, gapW = Math.max(110, 190 - diff*14), gapAt = 40 + Math.random()*Math.max(10, len-80-gapW);
+  const ang = [Math.PI/2, Math.PI, -Math.PI/2, 0][side];
+  for(let d=0; d<=len; d+=32){
+    if(d>gapAt && d<gapAt+gapW) continue;
+    const x = horiz ? d : (side===1 ? W+20 : -20);
+    const y = horiz ? (side===0 ? -20 : H+20) : d;
+    eb(x, y, ang, speed, 8, "#ff9a3c");
+  }
+}
+function patterns(dt){
+  // difficulty grows every level AND steadily inside each level
+  const prog = lvT/LEVELS[lvl];
+  diff = lvl + prog*1.3;
+  const sp = 140 + diff*28;
+
+  // 1) aimed shots from random edges: faster and faster
+  tm.aim -= dt;
+  if(tm.aim <= 0){
+    tm.aim = Math.max(0.07, 0.55 - diff*0.085);
+    const p = edgePoint(Math.floor(Math.random()*4));
+    const a = Math.atan2(player.y-p.y, player.x-p.x) + (Math.random()-0.5)*Math.max(0.1,0.55-diff*0.07);
+    eb(p.x, p.y, a, sp*1.1, 6, "#b78bff");
+  }
+  // 2) walls with a gap (gap shrinks as it gets harder)
+  tm.wall -= dt;
+  if(tm.wall <= 0){
+    tm.wall = Math.max(1.8, 6 - diff*0.8);
+    wall(Math.floor(Math.random()*4), sp*0.75);
+    if(diff > 3.2) wall(Math.floor(Math.random()*4), sp*0.75); // two walls at once late game
+  }
+  // 3) corner crossfire (level 2+)
+  if(lvl >= 1){
+    tm.corner -= dt;
+    if(tm.corner <= 0){
+      tm.corner = Math.max(1.1, 3.4 - diff*0.4);
+      const n = 2 + Math.min(4, Math.floor(diff));
+      [[0,0],[W,0],[0,H],[W,H]].forEach(([cx,cy])=>{
+        const a0 = Math.atan2(player.y-cy, player.x-cx);
+        for(let i=-n;i<=n;i++) eb(cx,cy, a0+i*0.11, sp*1.15, 6, "#7dffb0");
+      });
+    }
+  }
+  // 4) spinning spirals from the side edges (level 3+)
+  if(lvl >= 2){
+    tm.spiral -= dt;
+    if(tm.spiral <= 0){
+      tm.spiral = Math.max(0.06, 0.16 - (diff-2)*0.02);
+      tm.a += 0.33;
+      eb(-20, H/2, Math.sin(tm.a*0.5)*1.4, sp*0.9, 7, "#ff4b8b");
+      eb(W+20, H/2, Math.PI + Math.sin(tm.a*0.5+1)*1.4, sp*0.9, 7, "#ff4b8b");
+      if(diff > 3.5){
+        eb(W/2, -20, Math.PI/2 + Math.sin(tm.a*0.5+2)*1.4, sp*0.9, 7, "#ff4b8b");
+        eb(W/2, H+20, -Math.PI/2 + Math.sin(tm.a*0.5+3)*1.4, sp*0.9, 7, "#ff4b8b");
+      }
+    }
+  }
+  // 5) ring bursts from random edge points (level 4+)
+  if(lvl >= 3){
+    tm.ring -= dt;
+    if(tm.ring <= 0){
+      tm.ring = Math.max(1.0, 3.2 - (diff-3)*0.5);
+      const p = edgePoint(Math.floor(Math.random()*4));
+      const n = 22 + Math.floor(diff*3), off = Math.random()*6.28;
+      for(let i=0;i<n;i++) eb(p.x,p.y, off + i*(Math.PI*2/n), sp*0.85, 8, "#6ad7ff");
+    }
+  }
+}
+
+/* ---------- update ---------- */
+function burst(x,y,col,n=10){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*6.28, s=60+Math.random()*180;
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.4+Math.random()*0.3,col});
+  }
+}
+function update(dt){
+  // the ship sits exactly on your mouse (mouse / touch only)
+  player.x = Math.max(20, Math.min(W-20, ptr.x));
+  player.y = Math.max(20, Math.min(H-20, ptr.y));
+  player.inv = Math.max(0, player.inv-dt);
+
+  lvT += dt;
+  if(lvT > 1.5) patterns(dt);   // short calm moment at the start of each level
+
+  for(const b of eBullets){
+    b.x += b.vx*dt; b.y += b.vy*dt;
+    if(b.x<-40||b.x>W+40||b.y<-40||b.y>H+40){ b.dead=true; continue; }
+    const d = Math.hypot(b.x-player.x, b.y-player.y);
+    if(d < b.r + player.r && player.inv<=0){
+      b.dead = true; lives--; player.inv = 2; shake = 0.4;
+      eBullets.forEach(o=>{ if(Math.hypot(o.x-player.x,o.y-player.y)<130) o.dead=true; });
+      burst(player.x,player.y,"#fff",30); sfx("hurt"); updateHud();
+      if(lives<=0){ endGame(false); return; }
+    } else if(!b.grazed && d < b.r + player.r + 14 && player.inv<=0){
+      b.grazed = true; score += 5; sfx("graze");
+    }
+  }
+  eBullets = eBullets.filter(b=>!b.dead);
+
+  for(const p of particles){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=dt; }
+  particles = particles.filter(p=>p.life>0);
+  shake = Math.max(0, shake-dt);
+  msgT = Math.max(0, msgT-dt);
+  score += dt*10*(1+lvl*0.5);   // survival points, worth more on later levels
+  updateHud();
+
+  if(lvT >= LEVELS[lvl]){
+    score += 300*(lvl+1);
+    if(lvl >= LEVELS.length-1){ endGame(true); return; }
+    lvl++; if(lives<5) lives++;
+    sfx("level"); startLevel(); updateHud();
+  }
+}
+
+/* ---------- draw ---------- */
+function sprite(img, x, y, w, h, fallback){
+  if(img) ctx.drawImage(img, x-w/2, y-h/2, w, h);
+  else fallback();
+}
+function draw(dt){
+  ctx.save();
+  if(shake>0) ctx.translate((Math.random()-.5)*shake*30,(Math.random()-.5)*shake*30);
+
+  if(images.background){
+    bgOffset = (bgOffset + 80*dt) % H;
+    ctx.drawImage(images.background, 0, bgOffset-H, W, H);
+    ctx.drawImage(images.background, 0, bgOffset, W, H);
+  } else {
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,"#16113a"); g.addColorStop(1,"#080a18");
+    ctx.fillStyle = g; ctx.fillRect(-20,-20,W+40,H+40);
+  }
+
+  if(state==="playing"){
+    // time-left bar
+    const frac = Math.max(0, 1 - lvT/LEVELS[lvl]);
+    ctx.fillStyle="rgba(255,255,255,.18)"; ctx.fillRect(0,0,W,6);
+    ctx.fillStyle = frac<0.2 ? "#ff4b8b" : "#6ad7ff"; ctx.fillRect(0,0,W*frac,6);
+
+    for(const b of eBullets){
+      sprite(images.bullet, b.x, b.y, b.r*2.6, b.r*2.6, ()=>{
+        ctx.fillStyle=b.col; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,6.28); ctx.fill();
+        ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(b.x,b.y,b.r*0.45,0,6.28); ctx.fill();
+      });
+    }
+    for(const p of particles){
+      ctx.globalAlpha = Math.max(0,p.life*2); ctx.fillStyle=p.col; ctx.fillRect(p.x-2,p.y-2,4,4);
+    }
+    ctx.globalAlpha = 1;
+    if(player.inv<=0 || Math.floor(player.inv*12)%2===0){
+      sprite(images.player, player.x, player.y, player.size, player.size, ()=>{
+        ctx.fillStyle="#ffcc33";
+        ctx.beginPath(); ctx.moveTo(player.x,player.y-22); ctx.lineTo(player.x+18,player.y+18); ctx.lineTo(player.x-18,player.y+18); ctx.closePath(); ctx.fill();
+      });
+    }
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(player.x,player.y,player.r,0,6.28); ctx.fill();
+    ctx.strokeStyle="#f36"; ctx.lineWidth=1.5; ctx.stroke();
+
+    if(msgT>0){
+      ctx.globalAlpha=Math.min(1,msgT); ctx.fillStyle="#fff"; ctx.textAlign="center";
+      ctx.font="bold 52px system-ui"; ctx.fillText(msg, W/2, H/2-10);
+      ctx.font="22px system-ui"; ctx.fillText(msgSub, W/2, H/2+28); ctx.globalAlpha=1;
+    }
+  }
+  ctx.restore();
+}
+function loop(ts){
+  const dt = Math.min(0.033, (ts-last)/1000||0); last = ts;
+  if(state==="playing") update(dt);
+  draw(dt);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- flow ---------- */
+function showMenu(){
+  state = "menu";
+  $("best").textContent = Math.floor(best);
+  $("loading").classList.add("hidden");
+  loadingAnim = false;
+  $("over").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  $("hud").classList.add("hidden");
+}
+function startGame(){
+  resetGame();
+  state = "playing";
+  $("menu").classList.add("hidden");
+  $("over").classList.add("hidden");
+  $("hud").classList.remove("hidden");
+}
+function endGame(won){
+  state = "over";
+  sfx(won ? "win" : "over");
+  if(score>best){ best = score; try{localStorage.setItem("bh_best",best);}catch(_){} }
+  $("overtitle").textContent = won ? "YOU SURVIVED!" : "Game Over";
+  $("overtext").innerHTML = (won ? "You beat all 5 levels.<br>" : "You reached level "+(lvl+1)+" and lasted "+fmt(lvT)+" of "+fmt(LEVELS[lvl])+".<br>")
+    + "Score: <b>"+Math.floor(score)+"</b> &nbsp; Best: <b>"+Math.floor(best)+"</b>";
+  $("hud").classList.add("hidden");
+  $("over").classList.remove("hidden");
+}
+
+$("startbtn").onclick = ()=>{
+  initAudio();
+  if(AC.state==="suspended") AC.resume();
+  $("mute").classList.remove("hidden");
+  startMusic();
+  showMenu();
+};
+$("playbtn").onclick = startGame;
+$("againbtn").onclick = startGame;
+
+/* movement is MOUSE / TOUCH ONLY. Keyboard movement is disabled. */
+addEventListener("keydown", e=>{
+  if(state==="playing" && (e.key.startsWith("Arrow") || e.key===" ")) e.preventDefault();
+  if(e.key==="Enter" && (state==="menu"||state==="over")) startGame();
+});
+/* SENSITIVITY: preset and not adjustable. Your pointer position is multiplied
+   around the screen centre, so a small move of the mouse sweeps the ship further. */
+const SENS = 2.5;
+function followPointer(e){
+  const off = e.pointerType==="touch" ? 70 : 0; // keep ship above your finger on phones
+  ptr.x = W/2 + (e.clientX - W/2)*SENS;
+  ptr.y = H/2 + (e.clientY - off - H/2)*SENS;
+}
+addEventListener("pointermove", followPointer);
+addEventListener("pointerdown", followPointer);
+canvas.style.cursor = "none";
+
+loadAll();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
