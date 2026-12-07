@@ -33,11 +33,11 @@
   @keyframes glitch{0%,90%,100%{transform:translate(0)}92%{transform:translate(-3px,1px)}94%{transform:translate(3px,-1px)}96%{transform:translate(-2px,-1px)}}
   .tip{font-size:15px;min-height:44px;color:#b9c0ff;transition:opacity .4s}
   .pulse{animation:pulse 1.2s ease-in-out infinite}
-  .sens{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;font-weight:600}
-  .sens input[type=range]{width:min(240px,60vw);accent-color:var(--accent)}
-  .sens b{min-width:3.2em;text-align:left;font-variant-numeric:tabular-nums}
-  .sens:focus-within{outline:none}
-  input[type=range]:focus-visible{outline:2px solid #6ad7ff;outline-offset:4px}
+  #pause{background:rgba(10,12,28,.82)}
+  #pausebtn{position:fixed;bottom:12px;left:12px;z-index:20;font-size:16px;padding:8px 14px;opacity:.85}
+  button:focus-visible{outline:2px solid #6ad7ff;outline-offset:3px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .ghost{background:transparent;border:2px solid var(--accent)}
   @keyframes pulse{50%{transform:scale(1.07);box-shadow:0 0 28px rgba(255,75,139,.7)}}
 </style>
 
@@ -47,6 +47,7 @@
 <canvas id="c"></canvas>
 <div id="hud" class="hidden"><span id="score">Score: 0</span><span id="level">Level 1</span><span id="lives">Lives: 3</span></div>
 <button id="mute" class="hidden">🔊 Music</button>
+<button id="pausebtn" class="hidden">⏸ Pause</button>
 
 <!-- LOADING SCREEN -->
 <div id="loading" class="screen">
@@ -66,8 +67,9 @@
   <h1>BULLET HELL</h1>
   <p>No enemies, just bullets from every side, getting harder and harder.<br>
   Survive <b>4 levels of 30 seconds</b>, then the <b>final level: 1 full minute</b>.<br>
-  Move with your <b>mouse</b> (or finger). Sensitivity is preset for you.<br>
-  The white dot is your real hitbox.</p>
+  Move with your <b>mouse</b>, or <b>drag</b> anywhere with your finger.<br>
+  Your whole mouse is the hitbox: the ring shows exactly what can be hit.<br>
+  <b>Esc</b> or <b>P</b> pauses &nbsp;·&nbsp; <b>M</b> mutes music.</p>
   <p>Best score: <b id="best">0</b></p>
   <button id="playbtn">Play</button>
 </div>
@@ -76,7 +78,14 @@
 <div id="over" class="screen hidden">
   <h1 id="overtitle">Game Over</h1>
   <p id="overtext"></p>
-  <button id="againbtn">Play Again</button>
+  <div class="row"><button id="againbtn">Play Again</button><button id="menubtn" class="ghost">Menu</button></div>
+</div>
+
+<!-- PAUSE -->
+<div id="pause" class="screen hidden">
+  <h1>Paused</h1>
+  <p>You get a moment of safety when you come back.</p>
+  <div class="row"><button id="resumebtn">Resume</button><button id="quitbtn" class="ghost">Quit to Menu</button></div>
 </div>
 
 <script>
@@ -96,6 +105,9 @@ const MUSIC_FILE = "assets/music.mp3";
 
 /* length of each level in seconds: four 30s levels, then a 1 minute final */
 const LEVELS = [30, 30, 30, 30, 60];
+
+/* the hitbox is as big as the mouse: its radius is half the sprite size */
+const PLAYER_SIZE = 46;
 
 /* ---------- setup ---------- */
 const canvas = document.getElementById("c");
@@ -125,11 +137,15 @@ function loadImage(key, src){
 function loadMusicFile(){
   return new Promise(res=>{
     const a = new Audio();
+    let settled = false;
+    // only the first outcome counts, so a file that finishes loading after the
+    // timeout can't take over while the synth music is already playing
+    const done = ok => { if(settled) return; settled = true; musicEl = ok ? a : null; res(); };
     a.preload = "auto"; a.loop = true; a.volume = 0.5;
-    a.addEventListener("canplaythrough", ()=>{ musicEl=a; res(); }, {once:true});
-    a.addEventListener("error", ()=>{ musicEl=null; res(); }, {once:true});
+    a.addEventListener("canplaythrough", ()=>done(true), {once:true});
+    a.addEventListener("error", ()=>done(false), {once:true});
     a.src = MUSIC_FILE;
-    setTimeout(res, 4000);
+    setTimeout(()=>done(false), 4000);
   });
 }
 const lc = $("lc"), lctx = lc.getContext("2d");
@@ -150,7 +166,7 @@ function drawLoadingBg(){
 drawLoadingBg();
 
 const TIPS = [
-  "Only the small white dot on your ship can be hit.",
+  "Your whole mouse can be hit. The white ring shows the hitbox.",
   "Move your mouse in small, careful moves to squeeze through gaps.",
   "Skim close to bullets without touching to earn graze points.",
   "Taking a hit clears nearby bullets and gives you a moment of safety.",
@@ -244,11 +260,12 @@ function sfx(kind){
   if(kind==="win"){ [72,76,79,84,88,91].forEach((n,i)=>tone(N(n),t+i*0.12,0.35,"square",0.12,sfxGain)); }
   if(kind==="over"){ [67,64,60,55].forEach((n,i)=>tone(N(n),t+i*0.18,0.3,"triangle",0.3,sfxGain)); }
 }
-$("mute").onclick = ()=>{
+function toggleMute(){
   musicOn = !musicOn;
   $("mute").textContent = musicOn ? "🔊 Music" : "🔇 Music";
-  if(musicOn) startMusic(); else stopMusic();
-};
+  if(musicOn && state!=="paused") startMusic(); else stopMusic();
+}
+$("mute").onclick = e=>{ toggleMute(); e.currentTarget.blur(); };
 
 /* ---------- game state ---------- */
 let state = "loading";
@@ -259,7 +276,7 @@ let ptr = {x:innerWidth/2, y:innerHeight*0.7};
 function resetGame(){
   score = 0; lives = 3; lvl = 0;
   eBullets = []; particles = [];
-  player = {x:ptr.x, y:ptr.y, r:5, size:46, inv:0};
+  player = {x:ptr.x, y:ptr.y, r:PLAYER_SIZE/2, size:PLAYER_SIZE, inv:0};
   startLevel();
   updateHud();
 }
@@ -379,7 +396,7 @@ function update(dt){
     const d = Math.hypot(b.x-player.x, b.y-player.y);
     if(d < b.r + player.r && player.inv<=0){
       b.dead = true; lives--; player.inv = 2; shake = 0.4;
-      eBullets.forEach(o=>{ if(Math.hypot(o.x-player.x,o.y-player.y)<130) o.dead=true; });
+      eBullets.forEach(o=>{ if(Math.hypot(o.x-player.x,o.y-player.y)<130+player.r) o.dead=true; });
       burst(player.x,player.y,"#fff",30); sfx("hurt"); updateHud();
       if(lives<=0){ endGame(false); return; }
     } else if(!b.grazed && d < b.r + player.r + 14 && player.inv<=0){
@@ -398,8 +415,12 @@ function update(dt){
   if(lvT >= LEVELS[lvl]){
     score += 300*(lvl+1);
     if(lvl >= LEVELS.length-1){ endGame(true); return; }
-    lvl++; if(lives<5) lives++;
-    sfx("level"); startLevel(); updateHud();
+    lvl++;
+    const gotLife = lives < 5;
+    if(gotLife) lives++;
+    sfx("level"); startLevel();
+    msgSub += gotLife ? "  ·  +1 life" : "  ·  max lives";
+    updateHud();
   }
 }
 
@@ -413,7 +434,7 @@ function draw(dt){
   if(shake>0) ctx.translate((Math.random()-.5)*shake*30,(Math.random()-.5)*shake*30);
 
   if(images.background){
-    bgOffset = (bgOffset + 80*dt) % H;
+    if(state!=="paused") bgOffset = (bgOffset + 80*dt) % H;
     ctx.drawImage(images.background, 0, bgOffset-H, W, H);
     ctx.drawImage(images.background, 0, bgOffset, W, H);
   } else {
@@ -422,7 +443,7 @@ function draw(dt){
     ctx.fillStyle = g; ctx.fillRect(-20,-20,W+40,H+40);
   }
 
-  if(state==="playing"){
+  if(state==="playing" || state==="paused"){
     // time-left bar
     const frac = Math.max(0, 1 - lvT/LEVELS[lvl]);
     ctx.fillStyle="rgba(255,255,255,.18)"; ctx.fillRect(0,0,W,6);
@@ -444,8 +465,8 @@ function draw(dt){
         ctx.beginPath(); ctx.moveTo(player.x,player.y-22); ctx.lineTo(player.x+18,player.y+18); ctx.lineTo(player.x-18,player.y+18); ctx.closePath(); ctx.fill();
       });
     }
-    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(player.x,player.y,player.r,0,6.28); ctx.fill();
-    ctx.strokeStyle="#f36"; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.strokeStyle="rgba(255,255,255,.85)"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(player.x,player.y,player.r,0,6.28); ctx.stroke();
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(player.x,player.y,2,0,6.28); ctx.fill();
 
     if(msgT>0){
       ctx.globalAlpha=Math.min(1,msgT); ctx.fillStyle="#fff"; ctx.textAlign="center";
@@ -469,18 +490,43 @@ function showMenu(){
   $("loading").classList.add("hidden");
   loadingAnim = false;
   $("over").classList.add("hidden");
+  $("pause").classList.add("hidden");
   $("menu").classList.remove("hidden");
   $("hud").classList.add("hidden");
+  $("pausebtn").classList.add("hidden");
+  if(musicOn) startMusic();
 }
 function startGame(){
   resetGame();
   state = "playing";
   $("menu").classList.add("hidden");
   $("over").classList.add("hidden");
+  $("pause").classList.add("hidden");
   $("hud").classList.remove("hidden");
+  $("pausebtn").classList.remove("hidden");
+  if(musicOn) startMusic();
+}
+function pauseGame(){
+  if(state!=="playing") return;
+  state = "paused";
+  shake = 0;
+  stopMusic();
+  $("pausebtn").classList.add("hidden");
+  $("pause").classList.remove("hidden");
+}
+function resumeGame(){
+  if(state!=="paused") return;
+  state = "playing";
+  // the ship snaps to wherever the pointer is now, so give a short safe window
+  player.inv = Math.max(player.inv, 1.5);
+  last = performance.now();
+  $("pause").classList.add("hidden");
+  $("pausebtn").classList.remove("hidden");
+  if(musicOn) startMusic();
 }
 function endGame(won){
   state = "over";
+  $("pausebtn").classList.add("hidden");
   sfx(won ? "win" : "over");
   if(score>best){ best = score; try{localStorage.setItem("bh_best",best);}catch(_){} }
   $("overtitle").textContent = won ? "YOU SURVIVED!" : "Game Over";
@@ -499,22 +545,56 @@ $("startbtn").onclick = ()=>{
 };
 $("playbtn").onclick = startGame;
 $("againbtn").onclick = startGame;
+$("menubtn").onclick = showMenu;
+$("resumebtn").onclick = resumeGame;
+$("quitbtn").onclick = showMenu;
+$("pausebtn").onclick = e=>{ pauseGame(); e.currentTarget.blur(); };
 
 /* movement is MOUSE / TOUCH ONLY. Keyboard movement is disabled. */
 addEventListener("keydown", e=>{
+  if(!e.key) return;
   if(state==="playing" && (e.key.startsWith("Arrow") || e.key===" ")) e.preventDefault();
-  if(e.key==="Enter" && (state==="menu"||state==="over")) startGame();
+  const k = e.key.toLowerCase();
+  if(k==="escape" || k==="p"){
+    if(state==="playing") pauseGame(); else if(state==="paused") resumeGame();
+    return;
+  }
+  if(k==="m" && AC){ toggleMute(); return; }
+  if(e.key==="Enter"){
+    // preventDefault stops a focused button from also firing a second click
+    if(state==="menu"||state==="over"){ e.preventDefault(); startGame(); }
+    else if(state==="paused"){ e.preventDefault(); resumeGame(); }
+  }
 });
-/* SENSITIVITY: preset and not adjustable. Your pointer position is multiplied
-   around the screen centre, so a small move of the mouse sweeps the ship further. */
-const SENS = 2.5;
+
+/* auto-pause when you switch tabs, leave the window, or the mouse leaves the page */
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) pauseGame(); });
+addEventListener("blur", pauseGame);
+let lastPointer = "mouse";
+document.addEventListener("mouseout", e=>{ if(!e.relatedTarget && lastPointer==="mouse") pauseGame(); });
+
+/* MOUSE: preset sensitivity. Your pointer position is multiplied around the
+   screen centre, so a small move of the mouse sweeps the ship further.
+   TOUCH: drag anywhere. The ship moves by how far your finger moves,
+   so your finger never covers the ship. */
+const SENS = 2.5, TOUCH_SENS = 1.4;
+let touchPrev = null;
 function followPointer(e){
-  const off = e.pointerType==="touch" ? 70 : 0; // keep ship above your finger on phones
+  lastPointer = e.pointerType || "mouse";
+  if(e.pointerType==="touch"){
+    if(e.type==="pointerdown" || !touchPrev){ touchPrev = {x:e.clientX, y:e.clientY}; return; }
+    ptr.x = Math.max(20, Math.min(W-20, ptr.x + (e.clientX-touchPrev.x)*TOUCH_SENS));
+    ptr.y = Math.max(20, Math.min(H-20, ptr.y + (e.clientY-touchPrev.y)*TOUCH_SENS));
+    touchPrev = {x:e.clientX, y:e.clientY};
+    return;
+  }
   ptr.x = W/2 + (e.clientX - W/2)*SENS;
-  ptr.y = H/2 + (e.clientY - off - H/2)*SENS;
+  ptr.y = H/2 + (e.clientY - H/2)*SENS;
 }
 addEventListener("pointermove", followPointer);
 addEventListener("pointerdown", followPointer);
+addEventListener("pointerup", e=>{ if(e.pointerType==="touch") touchPrev = null; });
+addEventListener("pointercancel", ()=>{ touchPrev = null; });
 canvas.style.cursor = "none";
 
 loadAll();
