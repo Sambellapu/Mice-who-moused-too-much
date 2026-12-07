@@ -103,8 +103,12 @@ const ASSETS = {
 };
 const MUSIC_FILE = "assets/music.mp3";
 /* the map: your Map.png, embedded so the game stays one file. It is drawn
-   stretched over the whole screen with crisp pixels. If you add
+   as a centred square with crisp pixels. If you add
    assets/background.png it is used instead and scrolls like before. */
+/* the player: your Cursor.png, embedded. Its empty margin is trimmed and it is
+   drawn at CURSOR_SCALE with crisp pixels. assets/player.png overrides it. */
+const CURSOR_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAFNJREFUOI1jkNUO/i+rHfyfgUzAxMDAwPDo2FQGcg1hgjHINYQJmUOOIUzoAqQagmEAqYZgNYAUgNUAOats8g2AaX58dS0jMQYwYvMrsZpHwWABAAKQHmX2Tz20AAAAAElFTkSuQmCC";
+const CURSOR_SCALE = 4;
 const MAP_SRC = "data:image/png;base64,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";
 /* sound of a bullet being shot (your sound, embedded so the game stays one file).
    It is throttled so walls and rings of bullets play it once, not 30 times. */
@@ -122,11 +126,14 @@ const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
 const $ = id => document.getElementById(id);
 let W, H;
+/* the arena is a centred square. AX/AY is its top-left corner, AS its side. */
+let AX = 0, AY = 0, AS = 0;
 function resize(){
   const dpr = Math.min(window.devicePixelRatio||1, 2);
   W = innerWidth; H = innerHeight;
   canvas.width = W*dpr; canvas.height = H*dpr;
   ctx.setTransform(dpr,0,0,dpr,0,0);
+  AS = Math.min(W, H); AX = (W-AS)/2; AY = (H-AS)/2;
 }
 addEventListener("resize", resize); resize();
 
@@ -206,7 +213,7 @@ const TIPS = [
 ];
 async function loadAll(){
   const steps = [
-    ["Loading images…", ()=>Promise.all([...Object.entries(ASSETS), ["map", MAP_SRC]].map(([k,v])=>loadImage(k,v)))],
+    ["Loading images…", ()=>Promise.all([...Object.entries(ASSETS), ["map", MAP_SRC], ["cursor", CURSOR_SRC]].map(([k,v])=>loadImage(k,v)))],
     ["Loading music…",  ()=>loadMusicFile()],
     ["Loading sounds…", ()=>loadShot()],
     ["Loading bullets…", ()=>new Promise(r=>setTimeout(r,900))],
@@ -331,19 +338,19 @@ function eb(x,y,ang,sp,r=7,col="#ff4b8b"){
   playShot();
 }
 function edgePoint(side){
-  if(side===0) return {x:Math.random()*W, y:-20};
-  if(side===1) return {x:W+20, y:Math.random()*H};
-  if(side===2) return {x:Math.random()*W, y:H+20};
-  return {x:-20, y:Math.random()*H};
+  if(side===0) return {x:AX+Math.random()*AS, y:AY-20};
+  if(side===1) return {x:AX+AS+20, y:AY+Math.random()*AS};
+  if(side===2) return {x:AX+Math.random()*AS, y:AY+AS+20};
+  return {x:AX-20, y:AY+Math.random()*AS};
 }
 function wall(side, speed){
   const horiz = (side===0||side===2);
-  const len = horiz ? W : H, gapW = Math.max(110, 190 - diff*14), gapAt = 40 + Math.random()*Math.max(10, len-80-gapW);
+  const len = AS, gapW = Math.max(110, 190 - diff*14), gapAt = 40 + Math.random()*Math.max(10, len-80-gapW);
   const ang = [Math.PI/2, Math.PI, -Math.PI/2, 0][side];
   for(let d=0; d<=len; d+=32){
     if(d>gapAt && d<gapAt+gapW) continue;
-    const x = horiz ? d : (side===1 ? W+20 : -20);
-    const y = horiz ? (side===0 ? -20 : H+20) : d;
+    const x = horiz ? AX+d : (side===1 ? AX+AS+20 : AX-20);
+    const y = horiz ? (side===0 ? AY-20 : AY+AS+20) : AY+d;
     eb(x, y, ang, speed, 8, "#ff9a3c");
   }
 }
@@ -374,7 +381,7 @@ function patterns(dt){
     if(tm.corner <= 0){
       tm.corner = Math.max(1.1, 3.4 - diff*0.4);
       const n = 2 + Math.min(4, Math.floor(diff));
-      [[0,0],[W,0],[0,H],[W,H]].forEach(([cx,cy])=>{
+      [[AX,AY],[AX+AS,AY],[AX,AY+AS],[AX+AS,AY+AS]].forEach(([cx,cy])=>{
         const a0 = Math.atan2(player.y-cy, player.x-cx);
         for(let i=-n;i<=n;i++) eb(cx,cy, a0+i*0.11, sp*1.15, 6, "#7dffb0");
       });
@@ -386,11 +393,11 @@ function patterns(dt){
     if(tm.spiral <= 0){
       tm.spiral = Math.max(0.06, 0.16 - (diff-2)*0.02);
       tm.a += 0.33;
-      eb(-20, H/2, Math.sin(tm.a*0.5)*1.4, sp*0.9, 7, "#ff4b8b");
-      eb(W+20, H/2, Math.PI + Math.sin(tm.a*0.5+1)*1.4, sp*0.9, 7, "#ff4b8b");
+      eb(AX-20, AY+AS/2, Math.sin(tm.a*0.5)*1.4, sp*0.9, 7, "#ff4b8b");
+      eb(AX+AS+20, AY+AS/2, Math.PI + Math.sin(tm.a*0.5+1)*1.4, sp*0.9, 7, "#ff4b8b");
       if(diff > 3.5){
-        eb(W/2, -20, Math.PI/2 + Math.sin(tm.a*0.5+2)*1.4, sp*0.9, 7, "#ff4b8b");
-        eb(W/2, H+20, -Math.PI/2 + Math.sin(tm.a*0.5+3)*1.4, sp*0.9, 7, "#ff4b8b");
+        eb(AX+AS/2, AY-20, Math.PI/2 + Math.sin(tm.a*0.5+2)*1.4, sp*0.9, 7, "#ff4b8b");
+        eb(AX+AS/2, AY+AS+20, -Math.PI/2 + Math.sin(tm.a*0.5+3)*1.4, sp*0.9, 7, "#ff4b8b");
       }
     }
   }
@@ -415,8 +422,8 @@ function burst(x,y,col,n=10){
 }
 function update(dt){
   // the ship sits exactly on your mouse (mouse / touch only)
-  player.x = Math.max(20, Math.min(W-20, ptr.x));
-  player.y = Math.max(20, Math.min(H-20, ptr.y));
+  player.x = Math.max(AX+20, Math.min(AX+AS-20, ptr.x));
+  player.y = Math.max(AY+20, Math.min(AY+AS-20, ptr.y));
   player.inv = Math.max(0, player.inv-dt);
 
   lvT += dt;
@@ -424,7 +431,7 @@ function update(dt){
 
   for(const b of eBullets){
     b.x += b.vx*dt; b.y += b.vy*dt;
-    if(b.x<-40||b.x>W+40||b.y<-40||b.y>H+40){ b.dead=true; continue; }
+    if(b.x<AX-40||b.x>AX+AS+40||b.y<AY-40||b.y>AY+AS+40){ b.dead=true; continue; }
     const d = Math.hypot(b.x-player.x, b.y-player.y);
     if(d < b.r + player.r && player.inv<=0){
       b.dead = true; lives--; player.inv = 2; shake = 0.4;
@@ -457,6 +464,23 @@ function update(dt){
 }
 
 /* ---------- draw ---------- */
+let cursorBox = null;
+function drawCursor(x, y){
+  const img = images.cursor;
+  if(!cursorBox){
+    // find the non-transparent area once, so the arrow sits centred on the hitbox
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d"); g.drawImage(img,0,0);
+    const d = g.getImageData(0,0,c.width,c.height).data;
+    let x0=c.width, y0=c.height, x1=-1, y1=-1;
+    for(let j=0;j<c.height;j++) for(let i=0;i<c.width;i++) if(d[(j*c.width+i)*4+3]>0){ x0=Math.min(x0,i); x1=Math.max(x1,i); y0=Math.min(y0,j); y1=Math.max(y1,j); }
+    cursorBox = {x:x0, y:y0, w:x1-x0+1, h:y1-y0+1};
+  }
+  const b = cursorBox, w = b.w*CURSOR_SCALE, h = b.h*CURSOR_SCALE;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, b.x, b.y, b.w, b.h, x-w/2, y-h/2, w, h);
+  ctx.imageSmoothingEnabled = true;
+}
 function sprite(img, x, y, w, h, fallback){
   if(img) ctx.drawImage(img, x-w/2, y-h/2, w, h);
   else fallback();
@@ -470,9 +494,9 @@ function draw(dt){
     ctx.drawImage(images.background, 0, bgOffset-H, W, H);
     ctx.drawImage(images.background, 0, bgOffset, W, H);
   } else if(images.map){
-    ctx.fillStyle = "#ff0a4b"; ctx.fillRect(-20,-20,W+40,H+40); // fills the gaps while the screen shakes
+    ctx.fillStyle = "#0a0c1c"; ctx.fillRect(-20,-20,W+40,H+40); // the bars beside the square map
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(images.map, 0, 0, W, H);
+    ctx.drawImage(images.map, AX, AY, AS, AS);
     ctx.imageSmoothingEnabled = true;
   } else {
     const g = ctx.createLinearGradient(0,0,0,H);
@@ -486,6 +510,8 @@ function draw(dt){
     ctx.fillStyle="rgba(255,255,255,.18)"; ctx.fillRect(0,0,W,6);
     ctx.fillStyle = frac<0.2 ? "#ff4b8b" : "#6ad7ff"; ctx.fillRect(0,0,W*frac,6);
 
+    ctx.save();
+    ctx.beginPath(); ctx.rect(AX, AY, AS, AS); ctx.clip();   // bullets only show inside the map
     for(const b of eBullets){
       sprite(images.bullet, b.x, b.y, b.r*2.6, b.r*2.6, ()=>{
         ctx.fillStyle=b.col; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,6.28); ctx.fill();
@@ -496,8 +522,10 @@ function draw(dt){
       ctx.globalAlpha = Math.max(0,p.life*2); ctx.fillStyle=p.col; ctx.fillRect(p.x-2,p.y-2,4,4);
     }
     ctx.globalAlpha = 1;
+    ctx.restore();
     if(player.inv<=0 || Math.floor(player.inv*12)%2===0){
       sprite(images.player, player.x, player.y, player.size, player.size, ()=>{
+        if(images.cursor){ drawCursor(player.x, player.y); return; }
         ctx.fillStyle="#ffcc33";
         ctx.beginPath(); ctx.moveTo(player.x,player.y-22); ctx.lineTo(player.x+18,player.y+18); ctx.lineTo(player.x-18,player.y+18); ctx.closePath(); ctx.fill();
       });
@@ -620,8 +648,8 @@ function followPointer(e){
   lastPointer = e.pointerType || "mouse";
   if(e.pointerType==="touch"){
     if(e.type==="pointerdown" || !touchPrev){ touchPrev = {x:e.clientX, y:e.clientY}; return; }
-    ptr.x = Math.max(20, Math.min(W-20, ptr.x + (e.clientX-touchPrev.x)*TOUCH_SENS));
-    ptr.y = Math.max(20, Math.min(H-20, ptr.y + (e.clientY-touchPrev.y)*TOUCH_SENS));
+    ptr.x = Math.max(AX+20, Math.min(AX+AS-20, ptr.x + (e.clientX-touchPrev.x)*TOUCH_SENS));
+    ptr.y = Math.max(AY+20, Math.min(AY+AS-20, ptr.y + (e.clientY-touchPrev.y)*TOUCH_SENS));
     touchPrev = {x:e.clientX, y:e.clientY};
     return;
   }
