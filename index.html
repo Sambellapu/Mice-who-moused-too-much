@@ -210,15 +210,30 @@ function loadImage(key, src){
 function loadMusicFile(){
   return new Promise(res=>{
     const a = new Audio();
-    let settled = false;
-    // only the first outcome counts, so a file that finishes loading after the
-    // timeout can't take over while the synth music is already playing
+    let settled = false, triedBlob = false;
     const done = ok => { if(settled) return; settled = true; musicEl = ok ? a : null; res(); };
     a.preload = "auto"; a.loop = true; a.volume = 0.4;
-    a.addEventListener("canplaythrough", ()=>done(true), {once:true});
-    a.addEventListener("error", ()=>done(false), {once:true});
+    a.addEventListener("canplay", ()=>done(true), {once:true});
+    a.addEventListener("loadeddata", ()=>done(true), {once:true});
+    a.addEventListener("error", ()=>{
+      // some pages block data: audio, so try once more from a blob: copy of the same bytes
+      if(!triedBlob){
+        triedBlob = true;
+        try{
+          const bin = atob(MUSIC_FILE.split(",")[1]), u8 = new Uint8Array(bin.length);
+          for(let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i);
+          a.src = URL.createObjectURL(new Blob([u8], {type:"audio/mpeg"}));
+          a.load();
+          return;
+        }catch(_){}
+      }
+      // the song really cannot play: only now does the built-in synth music take over
+      settled = true; musicEl = null; res();
+    });
     a.src = MUSIC_FILE;
-    setTimeout(()=>done(false), 8000);
+    // phones often do not load audio until it is played, so no load event may ever
+    // come. Keep your song anyway; the synth is only for a real error.
+    setTimeout(()=>done(true), 3000);
   });
 }
 const lc = $("lc"), lctx = lc.getContext("2d");
@@ -304,7 +319,13 @@ const N = n => 440*Math.pow(2,(n-69)/12);
 const CHORDS = [[57,60,64],[53,57,60],[50,53,57],[52,56,59]];
 const MELODY = [81,0,84,81,0,79,76,0, 77,0,81,77,0,76,72,0, 74,0,77,74,0,72,69,0, 76,0,80,83,0,80,76,0];
 function startMusic(){
-  if(musicEl){ if(musicOn) musicEl.play().catch(()=>{}); return; }
+  if(musicEl){
+    if(musicOn) musicEl.play().catch(e=>{
+      // a blocked autoplay just waits for the next click; anything else means the song is broken
+      if(e && e.name !== "NotAllowedError" && e.name !== "AbortError"){ musicEl = null; startMusic(); }
+    });
+    return;
+  }
   if(!AC || musicTimer) return;
   const stepDur = 0.14;
   let next = AC.currentTime + 0.1;
