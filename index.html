@@ -158,9 +158,25 @@ const images = {};
 let musicEl = null;
 /* a small pool of audio elements so a sound can overlap itself; gap is the
    shortest time between two plays. play() says whether it actually played. */
+function dataBytes(uri){
+  const bin = atob(uri.split(",")[1]), u8 = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+/* Sounds are played through Web Audio (it works even where a page may not use
+   <audio> with built-in data), with the plain <audio> pool as a backup. */
+const sfxList = [];
 function mkSfx(src, vol, n, gap){
-  const pool = []; let i = 0, last = -1;
-  return {
+  const pool = []; let i = 0, last = -1, buf = null, tried = false;
+  const self = {
+    prep(){
+      if(!AC || tried) return;
+      tried = true;
+      try{
+        const r = AC.decodeAudioData(dataBytes(src).buffer, b=>{ buf = b; }, ()=>{});
+        if(r && r.catch) r.catch(()=>{});
+      }catch(_){}
+    },
     load(){
       return new Promise(res=>{
         let left = n;
@@ -177,13 +193,22 @@ function mkSfx(src, vol, n, gap){
     },
     play(){
       const now = performance.now()/1000;
-      if(now - last < gap || !pool.length) return false;
+      if(now - last < gap) return false;
+      if(buf && AC){
+        last = now;
+        const s = AC.createBufferSource(), g = AC.createGain();
+        s.buffer = buf; g.gain.value = vol; s.connect(g); g.connect(master); s.start();
+        return true;
+      }
+      if(!pool.length) return false;
       last = now;
       const a = pool[i++ % pool.length];
       try{ a.currentTime = 0; a.play().catch(()=>{}); }catch(_){ return false; }
       return true;
     }
   };
+  sfxList.push(self);
+  return self;
 }
 const shotSfx = mkSfx(SHOT_SRC, SHOT_VOL, SHOT_POOL, SHOT_GAP);
 const thudSfx = mkSfx(THUD_SRC, 0.7, 3, 0.15);
@@ -290,12 +315,14 @@ async function loadAll(){
 }
 
 /* ---------- audio ---------- */
-let AC = null, master, sfxGain, musicOn = true;
+let AC = null, master, musicGain, sfxGain, musicOn = true;
 function initAudio(){
   if(AC) return;
   AC = new (window.AudioContext||window.webkitAudioContext)();
   master = AC.createGain(); master.gain.value = 0.6; master.connect(AC.destination);
+  musicGain = AC.createGain(); musicGain.gain.value = 0.8; musicGain.connect(master);
   sfxGain = AC.createGain(); sfxGain.gain.value = 0.6; sfxGain.connect(master);
+  sfxList.forEach(x=>x.prep());
 }
 function tone(freq, t, dur, type, vol, dest){
   const o = AC.createOscillator(), g = AC.createGain();
@@ -307,15 +334,46 @@ function tone(freq, t, dur, type, vol, dest){
   o.start(t); o.stop(t+dur+0.05);
 }
 const N = n => 440*Math.pow(2,(n-69)/12);
-/* the music is only your song (musicEl). There is no built-in song. */
+/* the music is only your song. There is no built-in song.
+   It plays through Web Audio when it can (loops, remembers where it paused) and
+   through a plain <audio> element as a backup. */
+let musicBuf = null, musicTried = false, musicReady = false, musicNode = null, musicStartAt = 0, musicOffset = 0, musicWanted = false;
+function prepMusic(){
+  if(!AC || musicTried) return;
+  musicTried = true;
+  const fin = ()=>{ musicReady = true; if(musicWanted && musicOn && state!=="paused") startMusic(); };
+  try{
+    const r = AC.decodeAudioData(dataBytes(MUSIC_FILE).buffer, b=>{ musicBuf = b; fin(); }, ()=>fin());
+    if(r && r.catch) r.catch(()=>{});
+  }catch(_){ fin(); }
+}
 function startMusic(){
-  if(!musicEl || !musicOn) return;
-  musicEl.play().catch(e=>{
-    // a blocked autoplay just waits for the next click; anything else means the song is broken
-    if(e && e.name !== "NotAllowedError" && e.name !== "AbortError") musicEl = null;
-  });
+  if(!musicOn) return;
+  musicWanted = true;
+  if(AC && AC.state==="suspended") AC.resume();
+  if(AC && !musicReady){ prepMusic(); return; }          // starts by itself once decoded
+  if(AC && musicBuf){
+    if(musicNode) return;
+    const src = AC.createBufferSource();
+    src.buffer = musicBuf; src.loop = true; src.connect(musicGain);
+    src.start(0, musicOffset % musicBuf.duration);
+    musicStartAt = AC.currentTime; musicNode = src;
+    return;
+  }
+  if(musicEl){
+    musicEl.play().catch(e=>{
+      // a blocked autoplay just waits for the next click; anything else means the song is broken
+      if(e && e.name !== "NotAllowedError" && e.name !== "AbortError") musicEl = null;
+    });
+  }
 }
 function stopMusic(){
+  musicWanted = false;
+  if(musicNode){
+    musicOffset = (musicOffset + AC.currentTime - musicStartAt) % musicBuf.duration;
+    try{ musicNode.stop(); }catch(_){}
+    musicNode = null;
+  }
   if(musicEl) musicEl.pause();
 }
 function sfx(kind){
