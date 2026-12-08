@@ -533,7 +533,7 @@ function update(dt){
     if(d < b.r + player.r && player.inv<=0){
       b.dead = true; lives--; player.inv = 2; shake = 0.4;
       eBullets.forEach(o=>{ if(Math.hypot(o.x-player.x,o.y-player.y)<130+player.r) o.dead=true; });
-      burst(player.x,player.y,"#fff",30); if(!thudSfx.play()) sfx("hurt"); updateHud();
+      burst(player.x,player.y,"#fff",30); if(!thudSfx.play()) sfx("hurt"); boomSfx.play(); updateHud();
       if(lives<=0){ endGame(false); return; }
     } else if(!b.grazed && d < b.r + player.r + 14 && player.inv<=0){
       b.grazed = true; score += 5; sfx("graze");
