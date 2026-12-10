@@ -34,6 +34,7 @@
   .tip{font-size:15px;min-height:44px;color:#b9c0ff;transition:opacity .4s}
   .pulse{animation:pulse 1.2s ease-in-out infinite}
   #pause{background:rgba(10,12,28,.82)}
+  #firebtn{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:20;font-size:20px;padding:12px 26px;touch-action:none;user-select:none;-webkit-user-select:none}
   #pausebtn{position:fixed;bottom:12px;left:12px;z-index:20;font-size:16px;padding:8px 14px;opacity:.85}
   button:focus-visible{outline:2px solid #6ad7ff;outline-offset:3px}
   .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -48,6 +49,7 @@
 <div id="hud" class="hidden"><span id="score">Score: 0</span><span id="level">Level 1</span><span id="lives">Lives: 3</span></div>
 <button id="mute" class="hidden">🔊 Music</button>
 <button id="pausebtn" class="hidden">⏸ Pause</button>
+<button id="firebtn" class="hidden">🔫 FIRE (Space)</button>
 
 <!-- LOADING SCREEN -->
 <div id="loading" class="screen">
@@ -69,7 +71,7 @@
   Survive <b>4 levels of 30 seconds</b>, then the <b>final level: 1 full minute</b>.<br>
   Move with your <b>mouse</b>, or <b>drag</b> anywhere with your finger.<br>
   Your whole mouse is the hitbox: the ring shows exactly what can be hit.<br>
-  <b>Esc</b> or <b>P</b> pauses &nbsp;·&nbsp; <b>M</b> mutes music.</p>
+  <b>Esc</b> or <b>P</b> pauses &nbsp;·&nbsp; <b>M</b> mutes music.<br>On the boss level, hold <b>Space</b> or the <b>mouse button</b> (or the FIRE button on a phone) to shoot the boss.</p>
   <p>Best score: <b id="best">0</b></p>
   <button id="playbtn">Play</button>
 </div>
@@ -137,6 +139,9 @@ const SPEED_NERF = 0.92, RATE_NERF = 1.12, GAP_NERF = 15;
 /* levels 3 to 10 are nerfed a lot on top of that: bullets 18% slower, every pattern
    fires 40% less often, wall gaps 35px wider. Their difficulty also starts at 0.9
    on level 3 and rises only 0.25 per level (see patterns()). */
+/* BOSS FIGHT: hold Space (or the FIRE button) to shoot. Your shots fly at the boss.
+   The level ends when the boss runs out of HP (there is no timer on it). */
+const BOSS_HP = 150, FIRE_CD = 0.14, PSHOT_SPEED = 560, PSHOT_R = 5, BOSS_R = 32;
 const LATE_SPEED = 0.82, LATE_RATE = 1.4, LATE_GAP = 35;
 
 /* the hitbox is as big as the mouse: its radius is half the sprite size */
@@ -398,6 +403,7 @@ $("mute").onclick = e=>{ toggleMute(); e.currentTarget.blur(); };
 /* ---------- game state ---------- */
 let state = "loading";
 let score = 0, lives = 3, lvl = 0, lvT = 0, diff = 0, best = (()=>{try{return +localStorage.getItem("bh_best")||0}catch(_){return 0}})();
+let boss = {hp:1, max:1, flash:0}, pShots = [], firing = false, firePointer = null;
 let player, eBullets, particles, tm, last = 0, bgOffset = 0, shake = 0, msgT = 0, msg = "", msgSub = "";
 let ptr = {x:innerWidth/2, y:innerHeight*0.7};
 
@@ -409,8 +415,9 @@ function resetGame(){
   updateHud();
 }
 function startLevel(){
-  lvT = 0; eBullets = [];
-  tm = {aim:0, wall:5, corner:3, spiral:0, ring:4, a:0, arm:0.5, ringT:4, wallT:8, dir:1, dirT:0};
+  lvT = 0; eBullets = []; pShots = []; firing = false;
+  boss = {hp:BOSS_HP, max:BOSS_HP, flash:0};
+  tm = {aim:0, wall:5, corner:3, spiral:0, ring:4, a:0, arm:0.5, ringT:4, dir:1, dirT:0, fireCd:0};
   msg = (lvl===LEVELS.length-1) ? "BOSS LEVEL" : "LEVEL "+(lvl+1);
   msgSub = "Survive "+(LEVELS[lvl]>=60 ? "1 minute" : LEVELS[lvl]+" seconds");
   msgT = 1.8;
@@ -418,8 +425,16 @@ function startLevel(){
 function fmt(s){ s = Math.max(0, Math.ceil(s)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
 function updateHud(){
   $("score").textContent = "Score: "+Math.floor(score);
-  $("level").textContent = (lvl===LEVELS.length-1?"BOSS":"Level "+(lvl+1))+"  ·  "+fmt(LEVELS[lvl]-lvT);
+  $("level").textContent = lvl===LEVELS.length-1 ? "BOSS" : "Level "+(lvl+1)+"  ·  "+fmt(LEVELS[lvl]-lvT);
   $("lives").textContent = "Lives: "+lives;
+  syncFire();
+}
+function syncFire(){
+  const boss11 = lvl===LEVELS.length-1 && state==="playing";
+  // the on-screen FIRE button is only for touch screens (on a computer: Space or hold the mouse button)
+  const touch = matchMedia("(pointer: coarse)").matches || lastPointer==="touch";
+  $("firebtn").classList.toggle("hidden", !(boss11 && touch));
+  if(!boss11) firing = false;
 }
 
 /* ---------- bullets: every pattern comes from the screen edges ---------- */
@@ -446,22 +461,23 @@ function wall(side, speed){
 }
 /* LEVEL 11 (the boss): a boss sits in the middle of the map and fires
    1) spinning arms of bullets (3 arms, then 4 in the second half; they change direction every 7s),
-   2) a ring of bullets with a hole in it every 5s (the hole is at a random spot),
-   3) a slow wall of rockets every 9s. */
+   2) a ring of bullets with a hole in it every 5s (the hole is at a random spot).
+   There are no rows of rockets on this level. It gets harder as the boss loses HP:
+   4 arms under 50% HP, faster arms and rings under 25%. */
 function bossPatterns(dt){
-  const cx = AX+AS/2, cy = AY+AS/2, prog = lvT/LEVELS[lvl];
-  const arms = prog < 0.5 ? 3 : 4;
+  const cx = AX+AS/2, cy = AY+AS/2, f = boss.hp/boss.max;
+  const arms = f > 0.5 ? 3 : 4;
   tm.dirT += dt;
   if(tm.dirT > 7){ tm.dirT = 0; tm.dir *= -1; }
   tm.arm -= dt;
   if(tm.arm <= 0){
-    tm.arm = 0.2;
+    tm.arm = f > 0.25 ? 0.2 : 0.16;
     tm.a += 0.13*tm.dir;
     for(let k=0;k<arms;k++) eb(cx, cy, tm.a + k*Math.PI*2/arms, 120, 6, "#ffd84a");
   }
   tm.ringT -= dt;
   if(tm.ringT <= 0){
-    tm.ringT = 5;
+    tm.ringT = f > 0.5 ? 5 : 4;
     const n = 30, hole = Math.random()*Math.PI*2;
     for(let i=0;i<n;i++){
       const ang = i*Math.PI*2/n;
@@ -470,18 +486,13 @@ function bossPatterns(dt){
       eb(cx, cy, ang, 105, 8, "#ff7ad9");
     }
   }
-  tm.wallT -= dt;
-  if(tm.wallT <= 0){
-    tm.wallT = 9; diff = 1.5;
-    wall(Math.floor(Math.random()*4), 95);
-  }
 }
 function drawBoss(){
   const cx = AX+AS/2, cy = AY+AS/2, t = performance.now()/1000;
   const r = 30 + Math.sin(t*4)*3;
   ctx.save();
   ctx.fillStyle = "rgba(255,75,139,.18)"; ctx.beginPath(); ctx.arc(cx, cy, r+16+Math.sin(t*3)*4, 0, 6.28); ctx.fill();
-  ctx.fillStyle = "#2a1030"; ctx.strokeStyle = "#ff4b8b"; ctx.lineWidth = 4;
+  ctx.fillStyle = boss.flash>0 ? "#7a3a6a" : "#2a1030"; ctx.strokeStyle = boss.flash>0 ? "#fff" : "#ff4b8b"; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.28); ctx.fill(); ctx.stroke();
   for(const ex of [-11, 11]){                      // two eyes that follow you
     const ang = Math.atan2(player.y-cy, player.x-cx);
@@ -490,6 +501,18 @@ function drawBoss(){
   }
   ctx.strokeStyle = "#ff4b8b"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx-13, cy+12); ctx.lineTo(cx+13, cy+12); ctx.stroke();
   ctx.restore();
+  // the boss HP bar (top of the map) and your shots
+  const bw = Math.min(AS*0.7, 440), bx = cx-bw/2, by = AY+46, f = Math.max(0, boss.hp/boss.max);
+  ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(bx-3, by-3, bw+6, 22);
+  ctx.fillStyle = f>0.5 ? "#4be38a" : f>0.25 ? "#ffd84a" : "#ff4b6b"; ctx.fillRect(bx, by, bw*f, 16);
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.strokeRect(bx-3, by-3, bw+6, 22);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 12px system-ui,sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("BOSS  "+Math.ceil(boss.hp)+" / "+boss.max, cx, by+12.5);
+  for(const sh of pShots){
+    ctx.fillStyle = "rgba(125,249,255,.35)"; ctx.beginPath(); ctx.arc(sh.x, sh.y, PSHOT_R+4, 0, 6.28); ctx.fill();
+    ctx.fillStyle = "#7df9ff"; ctx.beginPath(); ctx.arc(sh.x, sh.y, PSHOT_R, 0, 6.28); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(sh.x, sh.y, 2, 0, 6.28); ctx.fill();
+  }
 }
 function patterns(dt){
   if(lvl === LEVELS.length-1){ bossPatterns(dt); return; }
@@ -576,6 +599,31 @@ function update(dt){
 
   lvT += dt;
   if(lvT > 1.5) patterns(dt);   // short calm moment at the start of each level
+  const isBoss = lvl === LEVELS.length-1;
+  if(isBoss){
+    // your shots: hold Space / FIRE, they fly from you to the boss
+    const cx = AX+AS/2, cy = AY+AS/2;
+    tm.fireCd -= dt;
+    if(firing && tm.fireCd <= 0){
+      tm.fireCd = FIRE_CD;
+      const a = Math.atan2(cy-player.y, cx-player.x);
+      pShots.push({x:player.x, y:player.y, vx:Math.cos(a)*PSHOT_SPEED, vy:Math.sin(a)*PSHOT_SPEED});
+      laserSfx.play();
+    }
+    for(const sh of pShots){
+      sh.x += sh.vx*dt; sh.y += sh.vy*dt;
+      if(Math.hypot(sh.x-cx, sh.y-cy) < BOSS_R + PSHOT_R){
+        sh.dead = true; boss.hp -= 1; boss.flash = 0.08; score += 2;
+      } else if(sh.x<AX-40||sh.x>AX+AS+40||sh.y<AY-40||sh.y>AY+AS+40) sh.dead = true;
+    }
+    pShots = pShots.filter(sh=>!sh.dead);
+    boss.flash = Math.max(0, boss.flash-dt);
+    if(boss.hp <= 0){
+      score += 3000; sfx("level");
+      burst(cx, cy, "#ffd84a", 60); burst(cx, cy, "#ff4b8b", 60);
+      endGame(true); return;
+    }
+  }
 
   for(const b of eBullets){
     b.x += b.vx*dt; b.y += b.vy*dt;
@@ -599,9 +647,8 @@ function update(dt){
   score += dt*10*(1+lvl*0.5);   // survival points, worth more on later levels
   updateHud();
 
-  if(lvT >= LEVELS[lvl]){
+  if(!isBoss && lvT >= LEVELS[lvl]){
     score += 300*(lvl+1);
-    if(lvl >= LEVELS.length-1){ endGame(true); return; }
     lvl++;
     const gotLife = lives < 5;
     if(gotLife) lives++;
@@ -610,7 +657,7 @@ function update(dt){
     if(lvl === LEVELS.length-1){
       // the boss level: you start it with at least 3 lives
       lives = Math.max(lives, 3);
-      msgSub = "Dodge the boss  ·  "+lives+" lives";
+      msgSub = "Hold SPACE or click to shoot  ·  "+lives+" lives";
     }
     updateHud();
   }
@@ -660,7 +707,7 @@ function draw(dt){
 
   if(state==="playing" || state==="paused"){
     // time-left bar
-    const frac = Math.max(0, 1 - lvT/LEVELS[lvl]);
+    const frac = lvl===LEVELS.length-1 ? Math.max(0, boss.hp/boss.max) : Math.max(0, 1 - lvT/LEVELS[lvl]);
     ctx.fillStyle="rgba(255,255,255,.18)"; ctx.fillRect(0,0,W,6);
     ctx.fillStyle = frac<0.2 ? "#ff4b8b" : "#6ad7ff"; ctx.fillRect(0,0,W*frac,6);
 
@@ -723,6 +770,7 @@ function showMenu(){
   $("hud").classList.add("hidden");
   $("pausebtn").classList.add("hidden");
   if(musicOn) startMusic();
+  syncFire();
 }
 function startGame(){
   resetGame();
@@ -741,6 +789,7 @@ function pauseGame(){
   stopMusic();
   $("pausebtn").classList.add("hidden");
   $("pause").classList.remove("hidden");
+  firing = false; syncFire();
 }
 function resumeGame(){
   if(state!=="paused") return;
@@ -753,7 +802,7 @@ function resumeGame(){
   if(musicOn) startMusic();
 }
 function endGame(won){
-  state = "over";
+  state = "over"; firing = false; syncFire();
   $("pausebtn").classList.add("hidden");
   sfx(won ? "win" : "over");
   if(score>best){ best = score; try{localStorage.setItem("bh_best",best);}catch(_){} }
@@ -788,6 +837,7 @@ addEventListener("keydown", e=>{
     return;
   }
   if(k==="m" && AC){ toggleMute(); return; }
+  if(e.key===" " && state==="playing" && lvl===LEVELS.length-1) firing = true;
   if(k==="n" && (state==="playing" || state==="paused")){
     // TEST SHORTCUT: N jumps straight to the last (boss) level. Remove this if you do not want it.
     lvl = LEVELS.length-1; startLevel();
@@ -804,6 +854,19 @@ addEventListener("keydown", e=>{
   }
 });
 
+addEventListener("keyup", e=>{
+  if(e.key===" "){ firing = false; if(state==="playing") e.preventDefault(); }
+});
+/* computer: hold the left mouse button to shoot too (clicks on buttons do not count) */
+addEventListener("pointerdown", e=>{
+  if(e.pointerType==="mouse" && e.button===0 && state==="playing" && lvl===LEVELS.length-1 && !(e.target.closest && e.target.closest("button"))) firing = true;
+});
+addEventListener("pointerup", e=>{ if(e.pointerType==="mouse") firing = false; });
+const fb = $("firebtn");
+fb.addEventListener("pointerdown", e=>{ e.stopPropagation(); firing = true; firePointer = e.pointerId; try{ fb.setPointerCapture(e.pointerId); }catch(_){} });
+const stopFire = e=>{ if(e.pointerId===firePointer){ firing = false; firePointer = null; } };
+fb.addEventListener("pointerup", stopFire); fb.addEventListener("pointercancel", stopFire); fb.addEventListener("lostpointercapture", stopFire);
+
 /* auto-pause when you switch tabs, leave the window, or the mouse leaves the page */
 document.addEventListener("visibilitychange", ()=>{ if(document.hidden) pauseGame(); });
 addEventListener("blur", pauseGame);
@@ -817,6 +880,7 @@ document.addEventListener("mouseout", e=>{ if(!e.relatedTarget && lastPointer===
 const SENS = 2.5, TOUCH_SENS = 1.4;
 let touchPrev = null;
 function followPointer(e){
+  if(e.pointerId === firePointer) return;   // the finger on the FIRE button does not steer
   lastPointer = e.pointerType || "mouse";
   if(e.pointerType==="touch"){
     if(e.type==="pointerdown" || !touchPrev){ touchPrev = {x:e.clientX, y:e.clientY}; return; }
