@@ -788,6 +788,15 @@ addEventListener("keydown", e=>{
     return;
   }
   if(k==="m" && AC){ toggleMute(); return; }
+  if(k==="n" && (state==="playing" || state==="paused")){
+    // TEST SHORTCUT: N jumps straight to the last (boss) level. Remove this if you do not want it.
+    lvl = LEVELS.length-1; startLevel();
+    lives = Math.max(lives, 3);
+    msgSub = "Test jump  ·  "+lives+" lives";
+    updateHud();
+    if(state==="paused") resumeGame(); else player.inv = Math.max(player.inv, 1.5);
+    return;
+  }
   if(e.key==="Enter"){
     // preventDefault stops a focused button from also firing a second click
     if(state==="menu"||state==="over"){ e.preventDefault(); startGame(); }
