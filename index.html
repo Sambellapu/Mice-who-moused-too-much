@@ -7,7 +7,7 @@
 <style>
   :root{color-scheme:dark;--bg:#0a0c1c;--fg:#f2f4ff;--accent:#ff4b8b;}
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,Segoe UI,Arial,sans-serif;overflow:hidden;touch-action:none;user-select:none}
+  html,body{height:100%;background:var(--bg);color:var(--fg);font-family:'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive;overflow:hidden;touch-action:none;user-select:none}
   canvas{display:block;width:100%;height:100%}
   .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--bg);z-index:10;text-align:center;padding:20px}
   .hidden{display:none!important}
@@ -15,10 +15,10 @@
   p{opacity:.85;max-width:560px;line-height:1.5}
   button{font:inherit;font-size:20px;padding:12px 32px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer;font-weight:700}
   button:active{transform:scale(.97)}
-  #hud{position:fixed;top:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;font-size:18px;font-weight:700;pointer-events:none;z-index:5;text-shadow:0 0 6px #000}
+  #hud{position:fixed;top:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;font-size:18px;font-weight:700;pointer-events:none;z-index:5;}
   #mute{position:fixed;bottom:12px;right:12px;z-index:20;font-size:16px;padding:8px 14px;opacity:.85}
   /* loading screen */
-  #loading{background:radial-gradient(ellipse at center,#1c1250 0%,#0a0c1c 70%);overflow:hidden}
+  #loading{background:#14123a;overflow:hidden}
   #lc{position:absolute;inset:0;width:100%;height:100%}
   #lcontent{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px;z-index:2}
   .ringwrap{position:relative;width:120px;height:120px;display:flex;align-items:center;justify-content:center}
@@ -26,10 +26,10 @@
   .ring2{position:absolute;inset:12px;border-radius:50%;border:3px solid rgba(106,215,255,.25);border-bottom-color:#6ad7ff;animation:spin 1.6s linear infinite reverse}
   .ringwrap span{font-weight:800;font-size:24px}
   @keyframes spin{to{transform:rotate(360deg)}}
-  .bar2{width:min(420px,80vw);height:14px;border-radius:10px;background:rgba(255,255,255,.12);overflow:hidden;box-shadow:0 0 18px rgba(255,75,139,.35)}
-  .bar2>div{height:100%;width:0;background:linear-gradient(90deg,#ff4b8b,#ffcc33,#6ad7ff);background-size:200% 100%;animation:shine 1.2s linear infinite;border-radius:10px}
+  .bar2{width:min(420px,80vw);height:14px;border-radius:10px;background:rgba(255,255,255,.12);overflow:hidden;}
+  .bar2>div{height:100%;width:0;background:#ff4b8b;animation:shine 1.2s linear infinite;border-radius:10px}
   @keyframes shine{to{background-position:-200% 0}}
-  .glitch{text-shadow:2px 0 #6ad7ff,-2px 0 #ff4b8b;animation:glitch 2.5s infinite}
+  .glitch{animation:glitch 2.5s infinite}
   @keyframes glitch{0%,90%,100%{transform:translate(0)}92%{transform:translate(-3px,1px)}94%{transform:translate(3px,-1px)}96%{transform:translate(-2px,-1px)}}
   .tip{font-size:15px;min-height:44px;color:#b9c0ff;transition:opacity .4s}
   .pulse{animation:pulse 1.2s ease-in-out infinite}
@@ -39,7 +39,7 @@
   button:focus-visible{outline:2px solid #6ad7ff;outline-offset:3px}
   .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
   .ghost{background:transparent;border:2px solid var(--accent)}
-  @keyframes pulse{50%{transform:scale(1.07);box-shadow:0 0 28px rgba(255,75,139,.7)}}
+  @keyframes pulse{50%{transform:scale(1.07);}}
 </style>
 
 </head>
@@ -514,7 +514,7 @@ function drawBoss(){
   ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(bx-3, by-3, bw+6, 22);
   ctx.fillStyle = f>0.5 ? "#4be38a" : f>0.25 ? "#ffd84a" : "#ff4b6b"; ctx.fillRect(bx, by, bw*f, 16);
   ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.strokeRect(bx-3, by-3, bw+6, 22);
-  ctx.fillStyle = "#fff"; ctx.font = "bold 12px system-ui,sans-serif"; ctx.textAlign = "center";
+  ctx.fillStyle = "#fff"; ctx.font = "bold 12px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive"; ctx.textAlign = "center";
   ctx.fillText("BOSS  "+Math.ceil(boss.hp)+" / "+boss.max, cx, by+12.5);
   for(const sh of pShots){
     ctx.fillStyle = "rgba(125,249,255,.35)"; ctx.beginPath(); ctx.arc(sh.x, sh.y, PSHOT_R+4, 0, 6.28); ctx.fill();
@@ -756,8 +756,8 @@ function draw(dt){
 
     if(msgT>0){
       ctx.globalAlpha=Math.min(1,msgT); ctx.fillStyle="#fff"; ctx.textAlign="center";
-      ctx.font="bold 52px system-ui"; ctx.fillText(msg, W/2, H/2-10);
-      ctx.font="22px system-ui"; ctx.fillText(msgSub, W/2, H/2+28); ctx.globalAlpha=1;
+      ctx.font="bold 52px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive"; ctx.fillText(msg, W/2, H/2-10);
+      ctx.font="22px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive"; ctx.fillText(msgSub, W/2, H/2+28); ctx.globalAlpha=1;
     }
   }
   ctx.restore();
@@ -797,7 +797,7 @@ function drawCutscene(){
   if(cut.secret){ drawSecretCutscene(); return; }
   const c = cut, t = c.t, d = c.dur, L = c.L, cx = AX+AS/2, cy = AY+AS/2;
   const a = Math.min(1, t/0.25, (d-t)/0.35);
-  const hue = (200 + L*32) % 360, acc = "hsl("+hue+",95%,62%)", acc2 = "hsl("+((hue+60)%360)+",95%,68%)";
+  const hue = (200 + L*32) % 360, acc = "hsl("+hue+",55%,58%)", acc2 = "hsl("+((hue+60)%360)+",55%,70%)";
   ctx.save();
   if(L>=5 && t<0.6){ const k = 14*(1-t/0.6); ctx.translate((Math.random()-.5)*k, (Math.random()-.5)*k); }
   ctx.fillStyle = "rgba(6,8,22,"+(0.8*a)+")"; ctx.fillRect(-30,-30,W+60,H+60);
@@ -826,7 +826,7 @@ function drawCutscene(){
   }
   if(L>=6){                                           // lightning
     const step = Math.floor(t*9);
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.shadowColor = acc; ctx.shadowBlur = 18; ctx.globalAlpha = a*0.9;
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.globalAlpha = a*0.9;
     for(let k=0;k<2;k++){
       if(crnd(step,20+k) < 0.35) continue;
       let x = W*(0.15+0.7*crnd(step,30+k)), y = 0;
@@ -834,7 +834,7 @@ function drawCutscene(){
       while(y < H*0.9){ y += 30+crnd(y+step,40)*40; x += (crnd(y+k,50+step)-0.5)*70; ctx.lineTo(x,y); }
       ctx.stroke();
     }
-    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1;
   }
   if(L>=6 && images.cursor){                          // your cursor zooms in with a trail
     for(let k=5;k>=0;k--){
@@ -846,20 +846,19 @@ function drawCutscene(){
   }
   // the title block
   const sz = Math.max(28, Math.min(110, W*0.13, H*0.16)), pop = backOut(clamp01(t/0.45));
-  ctx.save(); ctx.translate(cx, cy-10); ctx.scale(0.6+0.4*pop, 0.6+0.4*pop);
+  ctx.save(); ctx.translate(cx, cy-10); ctx.rotate(-0.04); ctx.scale(0.6+0.4*pop, 0.6+0.4*pop);
   ctx.globalAlpha = a; ctx.textBaseline = "middle"; ctx.textAlign = "center";
-  ctx.font = "900 "+sz+"px system-ui,sans-serif";
+  ctx.font = "900 "+sz+"px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive";
   const title = "LEVEL "+(L+1);
   if(L>=4 && (t<0.7 || crnd(Math.floor(t*14),60) < 0.12)){   // glitch
     const j = (crnd(Math.floor(t*30),61)-0.5)*16;
     ctx.fillStyle = "rgba(255,40,90,.8)"; spaced(title, j+5, 3, sz*0.06);
     ctx.fillStyle = "rgba(40,230,255,.8)"; spaced(title, -j-5, -3, sz*0.06);
   }
-  ctx.shadowColor = acc; ctx.shadowBlur = 10+L*4; ctx.fillStyle = "#fff"; spaced(title, 0, 0, sz*0.06); ctx.shadowBlur = 0;
-  const uw = Math.min(W*0.7, 560)*easeOut(clamp01((t-0.2)/0.5)); ctx.fillStyle = acc; ctx.fillRect(-uw/2, sz*0.52, uw, 5);
-  ctx.font = "700 "+(sz*0.30)+"px system-ui,sans-serif"; ctx.fillStyle = acc2;
+  ctx.fillStyle = "#fff"; spaced(title, 0, 0, sz*0.06);   const uw = Math.min(W*0.7, 560)*easeOut(clamp01((t-0.2)/0.5)); ctx.fillStyle = acc; ctx.fillRect(-uw/2, sz*0.52, uw, 5);
+  ctx.font = "700 "+(sz*0.30)+"px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive"; ctx.fillStyle = acc2;
   ctx.globalAlpha = a*clamp01((t-0.4)/0.3); spaced(LEVEL_NAMES[L].toUpperCase(), 0, sz*0.82, sz*0.07);
-  ctx.font = "600 "+Math.max(15,sz*0.19)+"px system-ui,sans-serif"; ctx.fillStyle = "#fff";
+  ctx.font = "600 "+Math.max(15,sz*0.19)+"px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive"; ctx.fillStyle = "#fff";
   ctx.globalAlpha = a*clamp01((t-0.6)/0.3); ctx.fillText(msgSub, 0, sz*1.2);
   ctx.restore();
   if(L>=1){                                           // cinema bars
@@ -871,11 +870,10 @@ function drawCutscene(){
   if(L>=8 && t > d-2.0){                              // 3 - 2 - 1 - GO
     const q = (t-(d-2.0))/0.5, idx = Math.min(3, Math.floor(q)), fr = q-Math.floor(q);
     ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = idx===3 ? acc2 : "#fff";
-    ctx.font = "900 "+(sz*0.62*(1+0.5*(1-Math.min(1,fr*3))))+"px system-ui,sans-serif";
-    ctx.shadowColor = acc; ctx.shadowBlur = 16; ctx.fillText(["3","2","1","GO!"][idx], cx, H*0.82); ctx.shadowBlur = 0;
-  }
+    ctx.font = "900 "+(sz*0.62*(1+0.5*(1-Math.min(1,fr*3))))+"px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive";
+    ctx.fillText(["3","2","1","GO!"][idx], cx, H*0.82);   }
   if(t > 0.5){ ctx.globalAlpha = 0.45*a; ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.font = "600 13px system-ui,sans-serif"; ctx.fillText("click or press Space to skip", cx, H-Math.max(14,H*0.11)+(L>=1?H*0.055:0)); }
+    ctx.font = "600 13px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive"; ctx.fillText("click or press Space to skip", cx, H-Math.max(14,H*0.11)+(L>=1?H*0.055:0)); }
   ctx.restore();
 }
 function drawSecretCutscene(){
@@ -892,15 +890,14 @@ function drawSecretCutscene(){
     g.addColorStop(0,"rgba(255,0,60,0)"); g.addColorStop(1,"rgba(255,0,60,"+(0.38*pulse*a)+")");
     ctx.fillStyle = g; ctx.fillRect(-40,-40,W+80,H+80);
     ctx.globalAlpha = a*ph(0.4,0.9)*(0.55+0.45*pulse)*(1-ph(2.8,3.2)); ctx.fillStyle = "#ff3355";
-    ctx.font = "800 "+Math.max(14,S*0.04)+"px system-ui,sans-serif"; spaced("SOMETHING IS WAKING UP...", cx, cy-S*0.27, S*0.012);
+    ctx.font = "800 "+Math.max(14,S*0.04)+"px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive"; spaced("SOMETHING IS WAKING UP...", cx, cy-S*0.27, S*0.012);
     ctx.globalAlpha = 1;
     const k = backOut(ph(0.6,1.3)), lw = S*0.17, lh = S*0.13, jit = t>1.4 ? (Math.random()-.5)*ph(1.4,3.2)*10 : 0;
     ctx.save(); ctx.translate(cx+jit, cy+S*0.03); ctx.scale(k,k); ctx.globalAlpha = a;
-    ctx.shadowColor = "#ffd84a"; ctx.shadowBlur = 10+ph(1.4,3.2)*40;
-    ctx.strokeStyle = "#c9c9d6"; ctx.lineWidth = lw*0.13; ctx.lineCap = "round";
+        ctx.strokeStyle = "#c9c9d6"; ctx.lineWidth = lw*0.13; ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(-lw*0.3, -lh*0.5+4); ctx.lineTo(-lw*0.3, -lh*0.5-lw*0.12); ctx.arc(0, -lh*0.5-lw*0.12, lw*0.3, Math.PI, 0); ctx.lineTo(lw*0.3, -lh*0.5+4); ctx.stroke();
     ctx.fillStyle = "#ffcc33"; ctx.beginPath(); ctx.roundRect(-lw/2, -lh/2, lw, lh, lw*0.12); ctx.fill();
-    ctx.shadowBlur = 0; ctx.fillStyle = "#3a2a08"; ctx.beginPath(); ctx.arc(0,-lh*0.08,lw*0.09,0,6.28); ctx.fill(); ctx.fillRect(-lw*0.035, -lh*0.08, lw*0.07, lh*0.28);
+    ctx.fillStyle = "#3a2a08"; ctx.beginPath(); ctx.arc(0,-lh*0.08,lw*0.09,0,6.28); ctx.fill(); ctx.fillRect(-lw*0.035, -lh*0.08, lw*0.07, lh*0.28);
     const cr = ph(2.4,3.1);
     if(cr>0){ ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.globalAlpha = a;
       for(let i=0;i<6;i++){ const an = i*1.05+0.3; let x = 0, y = -lh*0.08; ctx.beginPath(); ctx.moveTo(x,y);
@@ -911,7 +908,7 @@ function drawSecretCutscene(){
     if(!c.hit.boom){ c.hit.boom = 1; sfx("level"); }
     const e = t-3.2;
     ctx.save(); ctx.translate(cx,cy); ctx.rotate(t*0.35); ctx.globalAlpha = 0.2*a*ph(3.2,4.2);
-    for(let i=0;i<20;i++){ ctx.fillStyle = "hsl("+((i*18+t*60)%360)+",90%,60%)"; const a0 = i*Math.PI*2/20; ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,Math.max(W,H),a0,a0+Math.PI/20); ctx.closePath(); ctx.fill(); }
+    for(let i=0;i<20;i++){ ctx.fillStyle = "#7a4fbf"; const a0 = i*Math.PI*2/20; ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,Math.max(W,H),a0,a0+Math.PI/20); ctx.closePath(); ctx.fill(); }
     ctx.restore();
     for(let i=0;i<46;i++){                            // golden shards
       const an = crnd(i,80)*6.28, sp = (180+crnd(i,81)*620)*S/700, life = 2.2;
@@ -929,29 +926,27 @@ function drawSecretCutscene(){
     const by = cy+S*0.07+(1-rise)*S*0.4;
     ctx.save(); ctx.globalAlpha = a*ph(4.2,4.8);
     const gl = ctx.createRadialGradient(cx,by,10,cx,by,S*0.4); gl.addColorStop(0,"rgba(255,50,100,"+(0.5*reveal)+")"); gl.addColorStop(1,"rgba(255,50,100,0)");
-    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx,by,S*0.4,0,6.28); ctx.fill();
+    
     drawBossBody(cx, by, kk, Math.atan2(cy-by, 0), open, false, 1-reveal);
     ctx.restore();
     // words
     const lines = [["SECRET LEVEL", 3.4, cy-S*0.40, S*0.075], ["UNLOCKED", 3.9, cy-S*0.31, S*0.075]];
     for(const [txt, t0, y, fs] of lines){
       const p = backOut(ph(t0, t0+0.45)); if(p<=0) continue;
-      ctx.save(); ctx.translate(cx,y); ctx.scale(0.5+0.5*p,0.5+0.5*p); ctx.globalAlpha = a*clamp01(p);
-      ctx.font = "900 "+fs+"px system-ui,sans-serif"; ctx.shadowColor = "#ffd84a"; ctx.shadowBlur = 18;
-      spaced(txt, 0, 0, fs*0.08, i=>"hsl("+((i*28+t*140)%360)+",95%,66%)"); ctx.restore();
+      ctx.save(); ctx.translate(cx,y); ctx.rotate(-0.03); ctx.scale(0.5+0.5*p,0.5+0.5*p); ctx.globalAlpha = a*clamp01(p);
+      ctx.font = "900 "+fs+"px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive";       spaced(txt, 0, 0, fs*0.08, ()=>"#ffd84a"); ctx.restore();
     }
     if(t >= 6.6){
       if(!c.hit.title){ c.hit.title = 1; sfx("level"); }
       const p = backOut(ph(6.6,7.1));
       ctx.save(); ctx.translate(cx, cy+S*0.38); ctx.scale(0.5+0.5*p,0.5+0.5*p); ctx.globalAlpha = a*clamp01(p);
-      ctx.font = "900 "+S*0.1+"px system-ui,sans-serif"; ctx.fillStyle = "#fff"; ctx.shadowColor = "#ff4b8b"; ctx.shadowBlur = 24;
-      spaced("THE BOSS", 0, 0, S*0.01);
-      ctx.shadowBlur = 0; ctx.font = "700 "+Math.max(13,S*0.032)+"px system-ui,sans-serif"; ctx.fillStyle = "#ffd84a";
+      ctx.font = "900 "+S*0.1+"px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive"; ctx.fillStyle = "#fff";       spaced("THE BOSS", 0, 0, S*0.01);
+      ctx.font = "700 "+Math.max(13,S*0.032)+"px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive"; ctx.fillStyle = "#ffd84a";
       ctx.globalAlpha = a*ph(7.2,7.7); ctx.fillText(lives+" lives  ·  hold SPACE or click to shoot", 0, S*0.075); ctx.restore();
     }
     if(e < 0.6){ ctx.fillStyle = "rgba(255,255,255,"+(0.95*(1-e/0.6))+")"; ctx.fillRect(-40,-40,W+80,H+80); }
   }
-  if(t > 1.0){ ctx.globalAlpha = 0.4*a; ctx.fillStyle = "#fff"; ctx.font = "600 13px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillText("click or press Space to skip", cx, H-16); }
+  if(t > 1.0){ ctx.globalAlpha = 0.4*a; ctx.fillStyle = "#fff"; ctx.font = "600 13px 'Comic Sans MS','Chalkboard SE','Segoe Print','Marker Felt',cursive"; ctx.textAlign = "center"; ctx.fillText("click or press Space to skip", cx, H-16); }
   ctx.restore();
 }
 
