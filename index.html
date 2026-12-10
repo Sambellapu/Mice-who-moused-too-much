@@ -141,6 +141,7 @@ const SPEED_NERF = 0.92, RATE_NERF = 1.12, GAP_NERF = 15;
    on level 3 and rises only 0.25 per level (see patterns()). */
 /* BOSS FIGHT: hold Space (or the FIRE button) to shoot. Your shots fly at the boss.
    The level ends when the boss runs out of HP (there is no timer on it). */
+const RING_HOLE = 0.9;   // half the width of the hole in the boss ring, in radians (was 0.55): bigger is easier
 const BOSS_HP = 150, FIRE_CD = 0.14, PSHOT_SPEED = 560, PSHOT_R = 5, BOSS_R = 32;
 const LATE_SPEED = 0.82, LATE_RATE = 1.4, LATE_GAP = 35;
 
@@ -482,7 +483,7 @@ function bossPatterns(dt){
     for(let i=0;i<n;i++){
       const ang = i*Math.PI*2/n;
       const d = Math.abs(((ang-hole+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI);
-      if(d < 0.55) continue;                       // the hole you fly through
+      if(d < RING_HOLE) continue;                  // the hole you fly through
       eb(cx, cy, ang, 105, 8, "#ff7ad9");
     }
   }
